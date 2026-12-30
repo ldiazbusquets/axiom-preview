@@ -1581,7 +1581,7 @@
           new THREE.Vector3(-11, 30, 0),
           new THREE.Vector3(-11, -30, 0)
         ]),
-        new THREE.LineDashedMaterial({ color: 0xd97706, dashSize: 5, gapSize: 3.5 })
+        new THREE.LineDashedMaterial({ color: 0x7ca9d4, dashSize: 5, gapSize: 3.5 })
       );
       m2Outline.computeLineDistances();
       m2Outline.position.copy(m2Center);
@@ -1594,7 +1594,7 @@
       lblCanvas.height = 68;
       const lctx = lblCanvas.getContext("2d");
       lctx.fillStyle = "rgba(10, 12, 16, 0.92)";
-      lctx.strokeStyle = "rgba(217, 119, 6, 0.9)";
+      lctx.strokeStyle = "rgba(124, 169, 212, 0.9)";
       lctx.lineWidth = 3;
       lctx.fillRect(6, 8, 372, 52);
       lctx.strokeRect(6, 8, 372, 52);
@@ -1902,7 +1902,7 @@
         tex.needsUpdate = true;
         tex.repeat.set(1 / L, 1 / 60);
         tex.offset.x = idx * 0.13;
-        const barMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+        const barMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
         const bar = new THREE.Mesh(bgeo, barMat);
         g.add(bar);
         rgbState.bars.push({ tex, mat: barMat, phase: idx * 0.13 });
@@ -2781,7 +2781,7 @@
             b.mat.color.setHex(rgbState.on ? 0xffffff : 0x222226);
           });
           if (rgbState.on) {
-            rgbState.rings.forEach((r) => r.mat.color.setHSL((tt * 1.3 + r.phase + r.k) % 1, 1, 0.55));
+            rgbState.rings.forEach((r) => r.mat.color.setHex(0xffffff));
           }
         }
 

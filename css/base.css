@@ -20,7 +20,7 @@ ul{list-style:none}
 .tab{white-space:nowrap;padding:var(--tab-pad);border-radius:var(--tab-radius);background:var(--tab-bg);color:var(--tab-fg);font-size:var(--tab-size);text-transform:var(--tab-case);letter-spacing:var(--tab-track);border:1px solid transparent;border-bottom:1px solid transparent;transition:color .15s,background .15s,border-color .15s}
 .tab:hover{color:var(--text)}
 .tab{position:relative;z-index:1}
-.tab.on{color:var(--tab-on-fg)}
+.tab.on{color:var(--tab-on-fg);background:transparent}
 .tabs{position:relative}
 .ind{position:absolute;z-index:0;left:0;top:0;pointer-events:none;background:var(--tab-on-bg);border:1px solid var(--tab-on-border);border-radius:var(--tab-radius);transition:transform .38s cubic-bezier(.23,1,.32,1),width .38s cubic-bezier(.23,1,.32,1),height .2s;opacity:0}
 .ind.on{opacity:1}
