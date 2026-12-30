@@ -1,41 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="steel">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>AXIOM previews</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#07080a;color:#e8eaee;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:48px 20px}
-.w{max-width:760px;margin:0 auto}
-.eb{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#8d949f;margin-bottom:12px}
-h1{font-weight:400;font-size:clamp(28px,6vw,44px);letter-spacing:.06em;text-transform:uppercase;line-height:1;margin-bottom:12px}
-p{color:#8d949f;font-size:15px;line-height:1.5;margin-bottom:32px;max-width:52ch}
-.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
-a.c{display:block;border:1px solid #1d2025;border-radius:4px;overflow:hidden;color:inherit;text-decoration:none;background:#0d0e11;transition:border-color .15s,transform .2s cubic-bezier(.23,1,.32,1)}
-a.c:hover{border-color:#5a5f68;transform:translateY(-2px)}
-.pv{height:120px;padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-content:start}
-.pv i{display:block;height:34px}
-.pv b{display:block;grid-column:span 3;height:54px}.pv u{display:block;grid-column:span 1;height:54px}
-.s .pv{background:#07080a}.s .pv i,.s .pv b,.s .pv u{background:#0d0e11;border:1px solid #2b2f36}
-.gl .pv{background:#0c0c0c}.gl .pv i{background:#1d1d1d;border-radius:8px}.gl .pv b,.gl .pv u{background:#1b1b1b;border-radius:10px}
-.t{padding:16px;border-top:1px solid #1d2025}
-.t strong{display:block;font-weight:500;margin-bottom:4px}
-.t span{font-size:13px;color:#8d949f;line-height:1.4}
-.f{margin-top:28px;font-size:12px;color:#5a5f68}
-</style>
+<meta name="theme-color" content="#07080a">
+<title>AXIOM-01 · Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Inter:wght@300;400;500;600&family=Inter+Tight:wght@300;400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<script>(function(){try{var p=new URLSearchParams(location.search).get('theme')||localStorage.getItem('axiom-theme');if(p)document.documentElement.setAttribute('data-theme',p)}catch(e){}})()</script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
 </head>
 <body>
-<div class="w">
-<div class="eb">ldiazbusquets / axiom-preview</div>
-<h1>AXIOM previews</h1>
-<p>Static design previews of the AXIOM-01 homelab dashboard. Every number is a sample, and the hardware list is the planned build.</p>
-<div class="g">
-<a class="c s" href="steel.html"><div class="pv"><i></i><i></i><i></i><i></i><b></b><u></u></div><div class="t"><strong>Steel</strong><span>Black and graphite, sharp edges, restrained steel accents, mono numerals.</span></div></a>
-<a class="c gl" href="glass.html"><div class="pv"><i></i><i></i><i></i><i></i><b></b><u></u></div><div class="t"><strong>Glass</strong><span>Parallax / LDB style: rounded dark cards, pill tabs, one silver-blue accent.</span></div></a>
+<div class="shell">
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="AXIOM, overview">
+      <svg class="core" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+        <g class="cage"><polygon points="12,1.5 21.1,6.75 21.1,17.25 12,22.5 2.9,17.25 2.9,6.75" stroke-width=".8" opacity=".45"/></g>
+        <g stroke-width="1"><polygon points="12,5 18,8.5 18,15.5 12,19 6,15.5 6,8.5"/><path d="M12 5v14M6 8.5l12 7M18 8.5l-12 7" opacity=".55"/></g>
+      </svg>
+      AXIOM
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Workspaces"></nav>
+    <div class="tools">
+      <div class="status"><span class="dot"></span><span>Nominal</span></div>
+      <button class="btn" id="palBtn" aria-label="Open command palette"><span>Search</span><kbd id="kbd">Ctrl K</kbd></button>
+      <button class="btn" id="themeBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose theme"><span class="sw"></span><span id="themeName">Steel</span></button>
+    </div>
+    <ul class="menu" id="themeMenu" role="listbox" aria-label="Themes" hidden></ul>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="eb">Homelab · Uptime <b id="up">T+ 14:06:32</b></div>
+    <h1>AXIOM-01</h1>
+    <div class="sub-h">All systems nominal</div>
+  </section>
+
+  <main id="view" class="grid"></main>
+
+  <footer class="foot">
+    <span>Preview · sample values</span>
+    <span>Themes: Steel, Glass, Obsidian, Titanium, Dusk, Carbon</span>
+    <a href="https://github.com/ldiazbusquets/axiom-preview">ldiazbusquets/axiom-preview</a>
+  </footer>
 </div>
-<div class="f">Five workspaces each: Overview, Compute, AI Lab, Finance Lab, Network.</div>
-</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog id="palette" class="palette" aria-label="Command palette">
+  <input id="pin" placeholder="Search workspaces, themes, actions" autocomplete="off" spellcheck="false" aria-controls="pl">
+  <ul id="pl" role="listbox"></ul>
+</dialog>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

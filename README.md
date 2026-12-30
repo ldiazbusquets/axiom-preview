@@ -1,18 +1,14 @@
-# axiom-preview
+# AXIOM preview
 
-Static design previews of the AXIOM-01 homelab dashboard. All values are samples; the hardware list is the planned build.
+Static preview of the AXIOM-01 homelab dashboard. No build step: open `index.html` or serve the folder.
 
-| File | What it is |
-| --- | --- |
-| `index.html` | Gallery |
-| `steel.html` | Black and graphite, sharp edges, restrained steel accents |
-| `glass.html` | Parallax / LDB style, rounded dark cards, one silver-blue accent |
-| `base.css` | Shared layout |
-| `steel.css`, `glass.css` | The two themes |
-| `data.js` | Sample data (edit here) |
-| `app.js` | Tabs, charts, hover tooltips, count-up numbers |
+- Six themes, switchable from the top bar or the command palette (Cmd/Ctrl+K): Steel, Glass, Obsidian, Titanium, Dusk, Carbon. The choice is remembered.
+- Five workspaces: Overview, Compute, AI Lab, Finance Lab, Network (`#overview`, `#compute`, ...).
+- TALOS particle sphere with four phases (idle, spool-up, blue fill, implode and return), HERETIC and LADON icons, clickable hardware view, toasts, loading, stale and error states.
+- All values are sample data (`js/data.js`).
 
-Each theme has five workspaces: Overview, Compute, AI Lab, Finance Lab, Network (use `#compute`, `#ai`, etc. in the URL).
-Add `?still` to the URL to turn animations off for screenshots. Motion also turns off when the browser asks for reduced motion.
+## Add a theme
+Copy a block in `css/tokens.css`, change the variables, add an entry to `themes` in `js/data.js`.
 
-No build step. Open `index.html`, or turn on GitHub Pages for the `main` branch.
+## URL flags
+`?theme=dusk` picks a theme. `?still` turns animation off. `?still&demo=progress#ai` shows TALOS mid-job.

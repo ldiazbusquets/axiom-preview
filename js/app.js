@@ -1,0 +1,525 @@
+(function () {
+  'use strict';
+  const D = window.AXIOM;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const root = document.documentElement;
+  const qs = new URLSearchParams(location.search);
+  const STILL = qs.has('still');
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (STILL) root.classList.add('still');
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = (v, dec) => Number(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 });
+
+  /* ---------- sample data ---------- */
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function makeSeries(c) {
+    const r = rng(c.seed); let n1 = 0; const out = [];
+    for (let i = 0; i < c.n; i++) {
+      n1 = n1 * 0.8 + (r() - 0.5) * c.noise;
+      const wave = Math.sin(i / c.n * Math.PI * 2 * c.cycles + c.phase) * c.amp;
+      out.push(clamp(c.base + wave + n1, c.min, c.max));
+    }
+    return out;
+  }
+  const SER = {};
+  Object.keys(D.series).forEach(k => { SER[k] = makeSeries(D.series[k]); });
+
+  /* live-ish values for the hardware view (sample, nudged every few seconds) */
+  const T = { cpu: 41, ctemp: 58, gpu: 38, gtemp: 61, vram: 2.9, gpow: 118, pch: 44, vrm: 52, cfan: 820, ram: 11.2, psu: 164, fan: 1150 };
+  function walk() {
+    const j = (v, s, a, b) => clamp(v + (Math.random() - 0.5) * s, a, b);
+    T.cpu = j(T.cpu, 8, 12, 88); T.ctemp = j(T.ctemp, 3, 44, 74); T.gpu = j(T.gpu, 10, 6, 92);
+    T.gtemp = j(T.gtemp, 3, 42, 78); T.vram = j(T.vram, 0.2, 2.4, 3.6); T.gpow = j(T.gpow, 14, 60, 190);
+    T.pch = j(T.pch, 1.5, 38, 52); T.vrm = j(T.vrm, 2, 44, 64); T.cfan = j(T.cfan, 40, 700, 980);
+    T.ram = j(T.ram, 0.2, 10.4, 12.4); T.psu = Math.round(T.gpow + T.cpu * 0.9 + 28); T.fan = j(T.fan, 50, 1000, 1300);
+  }
+
+  /* ---------- state ---------- */
+  let tab = 'overview', mode = 'ok', pi = 0, talos = null, hwSel = 'gpu', afterRender = null;
+  const A = { hx: false, ln: false };
+
+  /* ---------- theme ---------- */
+  function setTheme(id, persist) {
+    const t = D.themes.find(x => x.id === id) || D.themes[0];
+    root.dataset.theme = t.id;
+    if (persist !== false) store.set('axiom-theme', t.id);
+    $('#themeName').textContent = t.name;
+    const m = $('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#000');
+    $$('#themeMenu li').forEach(li => li.setAttribute('aria-selected', li.dataset.id === t.id));
+    document.dispatchEvent(new CustomEvent('themechange'));
+  }
+
+  /* ---------- building blocks ---------- */
+  const staleChip = () => '<span class="chip err"><i class="dot"></i>Stale · 4 min <button data-act="retry">Retry</button></span>';
+  const errorBody = src => '<div class="empty"><b>Can\u2019t reach ' + src + '</b><p>Showing nothing rather than old numbers. Last good reading 4 min ago.</p><button class="pbtn" data-act="retry">Retry</button></div>';
+
+  function panel(o) {
+    const i = pi++;
+    const right = (o.data && mode === 'stale') ? staleChip() : (o.right || '');
+    const body = (o.data && mode === 'error') ? errorBody(o.src || 'the data source') : o.body;
+    return '<section class="panel ' + (o.span || 'c4') + ' ' + (o.cls || '') + '" style="--i:' + i + '"' + (o.id ? ' id="' + o.id + '"' : '') + '>' +
+      '<header><h3>' + o.title + '</h3>' + (right ? '<span>' + right + '</span>' : '') + '</header>' + body + '</section>';
+  }
+
+  function spark(vals) {
+    const w = 84, h = 28, mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), sp = (mx - mn) || 1;
+    const p = vals.map((v, i) => [2 + i / (vals.length - 1) * (w - 4), h - 3 - (v - mn) / sp * (h - 6)]);
+    const last = p[p.length - 1];
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' +
+      p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2"/></svg>';
+  }
+
+  function kpi(o) {
+    const i = pi++;
+    const err = mode === 'error';
+    const dec = o.dec || 0;
+    const val = err ? '<span>\u2014</span>' : '<span data-to="' + o.val + '" data-dec="' + dec + '">' + fmt(o.val, dec) + '</span>';
+    const sub = mode === 'stale' ? 'Stale · 4 min' : (err ? 'Unavailable' : o.sub);
+    return '<section class="panel kpi c3" style="--i:' + i + '"><div class="lb">' + o.lb + '</div>' +
+      '<div class="row"><div class="val">' + val + (o.unit ? '<i>' + o.unit + '</i>' : '') + '</div>' + (err ? '' : spark(SER[o.key].slice(-28))) + '</div>' +
+      '<div class="bar"><i style="--w:' + (err ? 0 : o.pct) + '%"></i></div><div class="sub">' + sub + '</div></section>';
+  }
+
+  function table(cols, rows) {
+    return '<div class="tw"><table class="tbl"><thead><tr>' + cols.map(c => '<th' + (c.r ? ' class="r"' : '') + '>' + c.h + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map(r => '<tr>' + r.map((c, i) => '<td class="' + (cols[i].r ? 'r ' : '') + (cols[i].n ? 'num' : '') + '">' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  }
+  const st = (s, t) => '<span class="st ' + s + '"><i class="dot"></i>' + t + '</span>';
+  const log = items => '<ul class="log">' + items.map(x => '<li><span>' + x.t + '</span><span>' + x.m + (x.d ? ' <span class="lb" style="margin-left:6px">' + x.d + '</span>' : '') + '</span></li>').join('') + '</ul>';
+  const spec = rows => '<dl class="spec">' + rows.map(r => '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>').join('') + '</dl>';
+  const meter = rows => '<ul class="meter">' + rows.map(r => '<li><span>' + r[0] + '</span><div class="bar"><i style="--w:' + r[1] + '%"></i></div><b>' + r[2] + '</b></li>').join('') + '</ul>';
+
+  function chartPanel(o) {
+    return panel({
+      span: o.span, title: o.title, data: 1, src: o.src || 'Prometheus', right: '<span class="lb">Last 24 hours</span>', cls: 'chartp',
+      body: '<div class="chart" data-key="' + o.key + '" data-h="' + (o.h || 200) + '" style="min-height:' + (o.h || 200) + 'px"></div><div class="axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>Now</span></div>'
+    });
+  }
+
+  /* ---------- hardware ---------- */
+  const PARTS = [
+    { id: 'board', name: 'Motherboard', full: 'Gigabyte Z390 M Gaming', status: 'To buy', spec: 'mATX · LGA1151 · 4 DIMM slots · 2 M.2',
+      rows: () => [['Chipset temp', T.pch.toFixed(0) + ' °C'], ['VRM temp', T.vrm.toFixed(0) + ' °C'], ['Memory slots', '4 of 4 used'], ['M.2 slots', '0 of 2 used']] },
+    { id: 'cpu', name: 'Processor', full: 'Intel Core i7-9700K', status: 'Owned', spec: '8 cores · 8 threads · up to 4.9 GHz',
+      load: () => T.cpu, rows: () => [['Load', T.cpu.toFixed(0) + ' %'], ['Package temp', T.ctemp.toFixed(0) + ' °C'], ['Clock', '4.6 GHz']] },
+    { id: 'cooler', name: 'CPU cooler', full: 'Noctua NH-D12L chromax.black', status: 'To buy', spec: 'Dual-tower · 145 mm tall · 162 mm case limit',
+      rows: () => [['Fan speed', T.cfan.toFixed(0) + ' rpm'], ['Height', '145 mm'], ['Clearance', '17 mm spare']] },
+    { id: 'ram', name: 'Memory', full: 'Corsair Vengeance Pro DDR4', status: 'Owned', spec: '4 \u00d7 8 GB · 32 GB total',
+      load: () => T.ram / 32 * 100, rows: () => [['In use', T.ram.toFixed(1) + ' / 32 GB'], ['Modules', '4 of 4 slots']] },
+    { id: 'gpu', name: 'Graphics', full: 'ASUS ROG Strix RTX 2080 OC', status: 'Owned', spec: '8 GB GDDR6 · about 300 mm · 2.7 slots',
+      load: () => T.gpu, rows: () => [['Load', T.gpu.toFixed(0) + ' %'], ['Temperature', T.gtemp.toFixed(0) + ' °C'], ['Memory', T.vram.toFixed(1) + ' / 8 GB'], ['Power', T.gpow.toFixed(0) + ' W'], ['Length', '300 mm of 358 mm']] },
+    { id: 'psu', name: 'Power supply', full: 'Corsair SF750', status: 'To buy', spec: 'SFX · 750 W · 80 Plus Platinum',
+      load: () => T.psu / 750 * 100, rows: () => [['Draw', T.psu + ' W'], ['Capacity', '750 W'], ['Headroom', (750 - T.psu) + ' W']] },
+    { id: 'ssd', name: 'Storage', full: 'M.2 NVMe slot', status: 'Deferred', spec: 'No drive yet. A 2TB SSD is on hold.',
+      rows: () => [['Installed', 'None'], ['Free M.2 slots', '2']] },
+    { id: 'fans', name: 'Case fans', full: 'Corsair LL120 \u00d7 2', status: 'Owned', spec: '120 mm · slim case fans',
+      rows: () => [['Speed', T.fan.toFixed(0) + ' rpm'], ['Count', '2']] }
+  ];
+
+  function hwSVG() {
+    const g = (id, label, inner) => '<g class="hw-g' + (hwSel === id ? ' sel' : '') + '" data-p="' + id + '" tabindex="0" role="button" aria-label="' + label + '">' + inner + '</g>';
+    const fan = (cx, cy, r) => '<circle class="hw-fan" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/><circle class="hw-ring" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.66) + '"/><circle class="hw-hub" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.16) + '"/>';
+    return '<svg viewBox="0 0 600 300" role="group" aria-label="AXIOM-01 internal layout, side view">' +
+      '<rect class="hw-case" x="8" y="8" width="584" height="284" rx="10"/>' +
+      g('board', 'Motherboard', '<rect class="hw-part" x="28" y="26" width="236" height="232" rx="4" style="fill:var(--hw-case)"/><text class="hw-lbl" x="36" y="274">Motherboard</text>') +
+      g('cooler', 'CPU cooler', '<rect class="hw-part" x="64" y="42" width="112" height="104" rx="6"/>' + fan(120, 92, 36) + '<text class="hw-lbl" x="70" y="138">NH-D12L</text>') +
+      g('cpu', 'Processor', '<rect class="hw-part" x="94" y="152" width="52" height="26" rx="3"/><text class="hw-lbl" x="104" y="169">CPU</text>') +
+      g('ram', 'Memory', [0, 1, 2, 3].map(i => '<rect class="hw-part" x="' + (194 + i * 15) + '" y="42" width="11" height="92" rx="2"/>').join('') + '<text class="hw-lbl" x="196" y="150">RAM</text>') +
+      g('ssd', 'Storage slot, empty', '<rect class="hw-empty" x="190" y="160" width="62" height="14" rx="2"/><text class="hw-lbl" x="190" y="190">M.2 empty</text>') +
+      g('gpu', 'Graphics card', '<rect class="hw-part" x="44" y="202" width="308" height="48" rx="5"/>' + fan(98, 226, 19) + fan(198, 226, 19) + fan(298, 226, 19) + '<text class="hw-lbl" x="48" y="198">RTX 2080</text>') +
+      g('psu', 'Power supply', '<rect class="hw-part" x="392" y="26" width="184" height="88" rx="5"/><text class="hw-lbl" x="404" y="48">SF750</text>') +
+      g('fans', 'Case fans', fan(442, 200, 40) + fan(530, 200, 40) + '<text class="hw-lbl" x="442" y="262">LL120 \u00d7 2</text>') +
+      '</svg>';
+  }
+
+  function hwDetail() {
+    const p = PARTS.find(x => x.id === hwSel);
+    const ld = p.load ? clamp(p.load(), 0, 100) : null;
+    return '<div><h4>' + p.full + '</h4><p>' + p.spec + '</p><span class="chip">' + p.status + '</span></div>' +
+      '<div>' + spec(p.rows()) + (ld !== null ? '<div class="bar" style="margin-top:16px"><i style="--w:' + ld.toFixed(0) + '%"></i></div>' : '') + '</div>';
+  }
+  function plist() {
+    return '<div class="plist">' + PARTS.map(p => '<button data-p="' + p.id + '" class="' + (p.id === hwSel ? 'sel' : '') + '"><span>' + p.name + '</span><span class="lb">' + p.status + '</span></button>').join('') + '</div>';
+  }
+  function selectPart(id) {
+    hwSel = id;
+    $$('.hw-g').forEach(g => g.classList.toggle('sel', g.dataset.p === id));
+    $$('.plist button').forEach(b => b.classList.toggle('sel', b.dataset.p === id));
+    const d = $('#hwDetail'); if (d) d.innerHTML = hwDetail();
+  }
+
+  /* ---------- agents ---------- */
+  const hexIcon = '<svg class="ico hx" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><polygon points="28,4 49,16 49,40 28,52 7,40 7,16"/><g fill="currentColor" stroke="none"><rect class="b b1" x="17" y="19" width="4" height="18" rx="1"/><rect class="b b2" x="26" y="15" width="4" height="26" rx="1"/><rect class="b b3" x="35" y="19" width="4" height="18" rx="1"/></g></svg>';
+  const coilIcon = '<svg class="ico ld" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><g class="coil"><path d="M28 8a20 20 0 1 1-20 20"/><path d="M28 16a12 12 0 1 1-12 12" opacity=".7"/><path d="M28 24a4 4 0 1 1-4 4" opacity=".5"/></g><circle cx="28" cy="8" r="2.4" fill="currentColor" stroke="none"/></svg>';
+
+  function paintAgents() {
+    const hx = $('.hx'), ld = $('.ld');
+    if (hx) hx.classList.toggle('active', A.hx);
+    if (ld) ld.classList.toggle('active', A.ln);
+    const a = $('#hxs'), b = $('#lns'), c = $('#hxRun'), d = $('#lnRun');
+    if (a) a.textContent = A.hx ? 'Investigating' : 'Dormant';
+    if (b) b.textContent = A.ln ? 'Scanning' : 'Watching';
+    if (c) c.disabled = A.hx;
+    if (d) d.disabled = A.ln;
+  }
+  function runHeretic() {
+    if (A.hx) return; A.hx = true; paintAgents();
+    setTimeout(() => { A.hx = false; paintAgents(); toast('HERETIC', 'Sample investigation finished.'); }, 6500);
+  }
+  function runLadon() {
+    if (A.ln) return; A.ln = true; paintAgents();
+    setTimeout(() => { A.ln = false; paintAgents(); toast('LADON', 'Sample holdings scan finished.'); }, 4200);
+  }
+
+  /* ---------- toasts ---------- */
+  function toast(title, msg) {
+    const box = $('#toasts'); if (!box) return;
+    const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+    el.innerHTML = '<i class="dot"></i><div><b>' + title + '</b><span>' + msg + '</span></div><button aria-label="Dismiss">\u00d7</button>';
+    const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 260); };
+    el.querySelector('button').onclick = kill; box.appendChild(el); setTimeout(kill, 5200);
+  }
+
+  /* ---------- TALOS: particle sphere, four phases ---------- */
+  function createTalos(cv, onPhase, onDone) {
+    const ctx = cv.getContext('2d');
+    const N = 820, r = rng(99), P = [];
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i + 0.5) / N * 2, rad = Math.sqrt(1 - y * y), th = i * 2.399963;
+      P.push({ x: Math.cos(th) * rad, y, z: Math.sin(th) * rad, t: r(), j: r(), s: 0.75 + r() * 0.8, c: null });
+    }
+    const DUR = { spool: 1700, progress: 9000, implode: 800, explode: 1300 };
+    let W = 0, H = 0, dpr = 1, phase = 'idle', pt = 0, prog = 0, ang = 0, speed = 0.16, scale = 1, flash = 0, last = 0, raf = 0, dead = false, colors;
+    const IDLE = 0.16;
+
+    function readColors() {
+      const cs = getComputedStyle(root);
+      colors = { base: cs.getPropertyValue('--text').trim() || '#fff', live: cs.getPropertyValue('--live').trim() || '#59dfff' };
+    }
+    function size() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    }
+    const ease = k => 1 - Math.pow(1 - k, 3);
+
+    function setPhase(p) { phase = p; pt = 0; onPhase(p, prog); }
+    function run() {
+      if (phase !== 'idle') return;
+      P.forEach(p => { p.c = null; }); prog = 0;
+      if (REDUCED) { setPhase('progress'); return; }
+      setPhase('spool');
+    }
+
+    function update(dt, now) {
+      pt += dt * 1000;
+      if (phase === 'idle') speed += (IDLE - speed) * Math.min(1, dt * 2);
+      else if (phase === 'spool') { speed += (2.4 - speed) * Math.min(1, dt * 2.6); if (pt >= DUR.spool) setPhase('progress'); }
+      else if (phase === 'progress') {
+        speed += (1.5 - speed) * Math.min(1, dt * 2);
+        prog = clamp(pt / DUR.progress, 0, 1);
+        for (let i = 0; i < N; i++) if (P[i].c === null && P[i].t < prog) P[i].c = now;
+        onPhase('progress', prog);
+        if (prog >= 1) setPhase(REDUCED ? 'explode' : 'implode');
+      } else if (phase === 'implode') {
+        const k = clamp(pt / DUR.implode, 0, 1);
+        scale = 1 - ease(k) * 0.96; flash = k; speed += (5 - speed) * Math.min(1, dt * 4);
+        if (k >= 1) { P.forEach(p => { p.c = null; }); prog = 0; setPhase('explode'); onDone(); }
+      } else if (phase === 'explode') {
+        const k = clamp(pt / DUR.explode, 0, 1);
+        scale = 0.04 + ease(k) * 0.96; flash = Math.max(0, 1 - k * 2.4); speed += (IDLE - speed) * Math.min(1, dt * 1.6);
+        if (k >= 1) { scale = 1; flash = 0; setPhase('idle'); }
+      }
+      ang += speed * dt;
+    }
+
+    function draw(now) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.4 * scale;
+      const ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(0.38), stt = Math.sin(0.38);
+      const scatter = phase === 'explode' ? (1 - ease(clamp(pt / DUR.explode, 0, 1))) * 1.5 : 0;
+      for (let i = 0; i < N; i++) {
+        const p = P[i];
+        const x1 = p.x * ca + p.z * sa, z1 = -p.x * sa + p.z * ca;
+        const y2 = p.y * ct - z1 * stt, z2 = p.y * stt + z1 * ct;
+        const k = 1 + scatter * p.j;
+        const depth = (z2 + 1) / 2;
+        let a = 0.22 + depth * 0.78, live = p.c !== null;
+        if (live) { const age = now - p.c; if (age < 0.5) a *= 0.45 + 0.55 * Math.abs(Math.sin(age * 55 + p.j * 9)); }
+        ctx.globalAlpha = a;
+        ctx.fillStyle = live ? colors.live : colors.base;
+        ctx.beginPath(); ctx.arc(cx + x1 * R * k, cy + y2 * R * k, (0.7 + depth * 1.1) * p.s, 0, 6.2832); ctx.fill();
+      }
+      if (flash > 0.02) {
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, H) * 0.3);
+        g.addColorStop(0, colors.live); g.addColorStop(1, 'transparent');
+        ctx.globalAlpha = flash * 0.5; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function frame(ts) {
+      if (dead) return;
+      const now = ts / 1000, dt = Math.min(0.05, last ? now - last : 0.016); last = now;
+      if (!document.hidden) { update(dt, now); draw(now); }
+      raf = requestAnimationFrame(frame);
+    }
+
+    readColors(); size();
+    const ro = new ResizeObserver(() => { size(); draw(last); }); ro.observe(cv);
+    const onTheme = () => { readColors(); draw(last); };
+    document.addEventListener('themechange', onTheme);
+
+    if (STILL || qs.get('demo') === 'progress') {
+      if (qs.get('demo') === 'progress') {
+        prog = 0.62; phase = 'progress'; ang = 1.1;
+        P.forEach(p => { if (p.t < prog) p.c = -100; });
+        onPhase('progress', prog);
+      }
+      draw(0);
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
+    return { run, destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('themechange', onTheme); } };
+  }
+
+  function talosCaption(p, prog) {
+    const ph = $('#tPhase'), pc = $('#tPct'), b = $('#tRun');
+    if (!ph) return;
+    ph.textContent = { idle: 'Idle', spool: 'Spooling up', progress: 'Running', implode: 'Finishing', explode: 'Returning to idle' }[p];
+    pc.textContent = p === 'progress' ? Math.round(prog * 100) + ' %' : (p === 'idle' ? '\u2014' : (p === 'spool' ? '0 %' : '100 %'));
+    b.disabled = p !== 'idle';
+  }
+
+  /* ---------- views ---------- */
+  const views = {
+    overview: () => [
+      kpi({ lb: 'GPU load', val: 38, unit: '%', pct: 38, key: 'gpu', sub: 'RTX 2080 · 8 GB' }),
+      kpi({ lb: 'Inference', val: 42, dec: 1, unit: 'tok/s', pct: 52, key: 'tps', sub: 'qwen2.5:7b' }),
+      kpi({ lb: 'Memory', val: 11.2, dec: 1, unit: 'of 32 GB', pct: 35, key: 'mem', sub: '4 \u00d7 8 GB DDR4' }),
+      kpi({ lb: 'System power', val: 164, unit: 'W', pct: 22, key: 'pwr', sub: 'SF750 · 750 W' }),
+      chartPanel({ span: 'c8', title: 'GPU utilization', key: 'gpu', h: 210 }),
+      panel({ span: 'c4', title: 'Services', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Port', n: 1 }, { h: 'State', r: 1 }], D.services.map(s => [s.name, s.port, st(s.state, s.text)])) }),
+      panel({ span: 'c5', title: 'Recent activity', data: 1, src: 'the event log', body: log(D.activity) }),
+      panel({ span: 'c7', title: 'Virtual machines', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Role' }, { h: 'Memory', n: 1 }, { h: 'State', r: 1 }], D.vms.map(v => [v.name, '<span style="color:var(--dim)">' + v.role + '</span>', v.mem, st(v.state, v.text)])) })
+    ].join(''),
+
+    compute: () => [
+      kpi({ lb: 'CPU load', val: 41, unit: '%', pct: 41, key: 'cpu', sub: 'i7-9700K · 8 cores' }),
+      kpi({ lb: 'CPU temp', val: 58, unit: '°C', pct: 58, key: 'ctemp', sub: 'NH-D12L' }),
+      kpi({ lb: 'GPU temp', val: 61, unit: '°C', pct: 61, key: 'gtemp', sub: 'RTX 2080' }),
+      kpi({ lb: 'VRAM', val: 2.9, dec: 1, unit: 'of 8 GB', pct: 36, key: 'vram', sub: 'qwen2.5:7b loaded' }),
+      panel({ span: 'c8', title: 'Hardware', cls: 'hw', right: '<span class="lb">AXIOM-01 · select a part</span>', body: hwSVG() + '<div class="hwd" id="hwDetail">' + hwDetail() + '</div>' }),
+      panel({ span: 'c4', title: 'Parts', body: plist() + '<div class="lb" style="margin:4px 0 10px">Case</div>' + spec([['Model', 'Lian Li B4-mATX'], ['Size', '420 \u00d7 191 \u00d7 288 mm'], ['Volume', 'About 23 L'], ['GPU limit', '358 mm'], ['Cooler limit', '162 mm']]) }),
+      panel({ span: 'c6', title: 'CPU cores', data: 1, src: 'the host', body: meter(D.cores.map((v, i) => ['Core ' + i, v, v + ' %'])) }),
+      chartPanel({ span: 'c6', title: 'CPU load', key: 'cpu', h: 220 }),
+      panel({ span: 'c12', title: 'Virtual machines', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Role' }, { h: 'CPU', n: 1 }, { h: 'Memory', n: 1 }, { h: 'GPU' }, { h: 'State', r: 1 }], D.vms.map(v => [v.name, '<span style="color:var(--dim)">' + v.role + '</span>', v.cpu, v.mem, v.gpu, st(v.state, v.text)])) })
+    ].join(''),
+
+    ai: () => [
+      panel({ span: 'c5', cls: 'rs2', title: 'TALOS', right: '<span class="lb">AI Lab construct</span>', body:
+        '<div class="talos"><canvas id="talos" role="img" aria-label="TALOS particle sphere"></canvas>' +
+        '<div class="cap"><span id="tPhase">Idle</span><b id="tPct">\u2014</b></div>' +
+        '<button class="pbtn" id="tRun">Run sample job</button></div>' }),
+      panel({ span: 'c7', title: 'Models', data: 1, src: 'Ollama', body: table([{ h: 'Model' }, { h: 'Size', n: 1 }, { h: 'Quant' }, { h: 'State', r: 1 }], D.models.map(m => [m.name, m.size, m.quant, st(m.state, m.text)])) }),
+      panel({ span: 'c7', title: 'Recent runs', data: 1, src: 'Ollama', body: log(D.runs) }),
+      chartPanel({ span: 'c12', title: 'Inference throughput', key: 'tps', h: 200, src: 'Ollama' })
+    ].join(''),
+
+    finance: () => [
+      panel({ span: 'c6', title: 'HERETIC', right: '<span class="lb">Research engine</span>', body:
+        '<div class="agent">' + hexIcon + '<div><h4>HERETIC</h4><p>Discovers new opportunities and reads filings in depth.</p>' +
+        '<div class="meta"><div><span>Status</span><b id="hxs">Dormant</b></div><div><span>Mode</span><b>Discovery</b></div></div>' +
+        '<button class="pbtn" id="hxRun">Investigate</button></div></div>' }),
+      panel({ span: 'c6', title: 'LADON', right: '<span class="lb">Monitor</span>', body:
+        '<div class="agent">' + coilIcon + '<div><h4>LADON</h4><p>Watches holdings and the watchlist for catalysts and alerts.</p>' +
+        '<div class="meta"><div><span>Status</span><b id="lns">Watching</b></div><div><span>Mode</span><b>Monitoring</b></div></div>' +
+        '<button class="pbtn" id="lnRun">Scan holdings</button></div></div>' }),
+      panel({ span: 'c12', title: 'Data sources', body: table([{ h: 'Source' }, { h: 'Used for' }, { h: 'Status', r: 1 }], D.sources.map(s => [s.name, '<span style="color:var(--dim)">' + s.use + '</span>', st('idle', 'Not connected')])) })
+    ].join(''),
+
+    network: () => [
+      kpi({ lb: 'Download', val: 214, unit: 'Mb/s', pct: 44, key: 'down', sub: 'WAN' }),
+      kpi({ lb: 'Upload', val: 38, unit: 'Mb/s', pct: 38, key: 'up', sub: 'WAN' }),
+      kpi({ lb: 'Latency', val: 9, unit: 'ms', pct: 12, key: 'lat', sub: 'To gateway' }),
+      kpi({ lb: 'DNS blocked', val: 1284, unit: 'today', pct: 18, key: 'dns', sub: 'AdGuard Home' }),
+      chartPanel({ span: 'c8', title: 'Throughput', key: 'down', h: 220, src: 'the gateway' }),
+      panel({ span: 'c4', title: 'Open ports', data: 1, src: 'Proxmox', body: table([{ h: 'Service' }, { h: 'Port', n: 1 }], D.services.map(s => [s.name, s.port])) })
+    ].join('')
+  };
+
+  /* ---------- charts ---------- */
+  function drawChart(el) {
+    const key = el.dataset.key, cfg = D.series[key], vals = SER[key];
+    const h = Math.max(+el.dataset.h || 200, el.clientHeight), w = Math.max(240, el.clientWidth), n = vals.length, pt = 14, pb = 6;
+    const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals), p = (hi0 - lo0) * 0.12 || 1, lo = lo0 - p, hi = hi0 + p;
+    const X = i => i / (n - 1) * w, Y = v => pt + (1 - (v - lo) / (hi - lo)) * (h - pt - pb);
+    const line = vals.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+    const area = line + 'L' + w + ' ' + h + 'L0 ' + h + 'Z';
+    const iHi = vals.indexOf(hi0), iLo = vals.indexOf(lo0), avg = vals.reduce((a, b) => a + b, 0) / n;
+    const gid = 'g-' + key + '-' + Math.round(Math.random() * 1e5);
+    let grid = ''; for (let g = 0; g < 4; g++) { const y = pt + g * (h - pt - pb) / 3; grid += '<line class="grid-l" x1="0" x2="' + w + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>'; }
+    el.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><defs><linearGradient id="' + gid + '" x1="0" x2="0" y1="0" y2="1"><stop class="a0" offset="0"/><stop class="a1" offset="1"/></linearGradient></defs>' +
+      grid + '<line class="base" x1="0" x2="' + w + '" y1="' + Y(avg).toFixed(1) + '" y2="' + Y(avg).toFixed(1) + '"/>' +
+      '<path d="' + area + '" fill="url(#' + gid + ')"/><path class="ln" d="' + line + '"/>' +
+      '<circle class="hi" cx="' + X(iHi).toFixed(1) + '" cy="' + Y(hi0).toFixed(1) + '" r="3"/><circle class="lo" cx="' + X(iLo).toFixed(1) + '" cy="' + Y(lo0).toFixed(1) + '" r="3"/>' +
+      '<circle class="last" cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(vals[n - 1]).toFixed(1) + '" r="3.5"/>' +
+      '<line class="guide" y1="' + pt + '" y2="' + (h - pb) + '" x1="0" x2="0" style="opacity:0"/><circle class="last" r="4" style="opacity:0"/></svg><div class="tip"></div>';
+    const svg = el.firstChild, guide = svg.querySelector('.guide'), dot = svg.querySelectorAll('circle.last')[1], tip = el.querySelector('.tip');
+    const move = ev => {
+      const rect = svg.getBoundingClientRect(), x = clamp(ev.clientX - rect.left, 0, w), i = Math.round(x / w * (n - 1));
+      const px = X(i), mins = Math.round(i * (1440 / (n - 1)));
+      guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.style.opacity = 1;
+      dot.setAttribute('cx', px); dot.setAttribute('cy', Y(vals[i])); dot.style.opacity = 1;
+      tip.innerHTML = fmt(vals[i], cfg.dec) + ' ' + cfg.unit + '<span>' + pad(Math.floor(mins / 60) % 24) + ':' + pad(mins % 60) + '</span>';
+      tip.style.left = clamp(px, 56, w - 56) + 'px'; tip.classList.add('on');
+    };
+    const leave = () => { guide.style.opacity = 0; dot.style.opacity = 0; tip.classList.remove('on'); };
+    el.onpointermove = move; el.onpointerleave = leave; el.onpointerdown = move;
+  }
+  const drawCharts = () => $$('.chart').forEach(drawChart);
+
+  function countUp() {
+    if (STILL || REDUCED) return;
+    $$('[data-to]').forEach(el => {
+      const to = +el.dataset.to, dec = +el.dataset.dec || 0, t0 = performance.now() + 120, d = 700;
+      el.textContent = fmt(0, dec);
+      const tick = n => { const k = clamp((n - t0) / d, 0, 1), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e, dec); if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /* ---------- render and routing ---------- */
+  function render() {
+    if (talos) { talos.destroy(); talos = null; }
+    pi = 0;
+    $('#view').innerHTML = views[tab]();
+    $('#hero').hidden = tab !== 'overview';
+    $$('.tab').forEach(t => { const on = t.dataset.id === tab; t.classList.toggle('on', on); on ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'); });
+    document.title = (D.tabs.find(t => t.id === tab).label) + ' · AXIOM-01';
+    drawCharts(); countUp(); paintAgents();
+    const cv = $('#talos');
+    if (cv) talos = createTalos(cv, talosCaption, () => toast('TALOS', 'Sample job complete in 9.0 s.'));
+    if (afterRender) { const f = afterRender; afterRender = null; f(); }
+  }
+  function route() {
+    const id = (location.hash || '#overview').slice(1);
+    tab = D.tabs.some(t => t.id === id) ? id : 'overview';
+    render();
+  }
+  const go = id => { if (id === tab) return; location.hash = id; };
+  const goThen = (id, fn) => { if (id === tab) fn(); else { afterRender = fn; go(id); } };
+
+  function setMode(m) {
+    mode = m; render();
+    if (m === 'stale') toast('Stale data', 'Panels are flagged until the source answers.');
+    if (m === 'error') toast('Source unreachable', 'Panels show an error instead of old numbers.');
+  }
+  function simulateLoading(ms) {
+    const v = $('#view'); v.classList.add('is-loading');
+    return new Promise(res => setTimeout(() => { v.classList.remove('is-loading'); res(); }, ms));
+  }
+  function retry() { simulateLoading(900).then(() => { mode = 'ok'; render(); toast('Reconnected', 'Sources are answering again.'); }); }
+
+  /* ---------- command palette ---------- */
+  const dlg = $('#palette'), pin = $('#pin'), pl = $('#pl');
+  let items = [], sel = 0;
+  function cmds() {
+    return [].concat(
+      D.tabs.map(t => ({ n: 'Go to ' + t.label, k: 'Workspace', a: () => go(t.id) })),
+      D.themes.map(t => ({ n: 'Theme: ' + t.name, k: 'Theme', a: () => setTheme(t.id) })),
+      [
+        { n: 'Run TALOS sample job', k: 'AI Lab', a: () => goThen('ai', () => talos && talos.run()) },
+        { n: 'Start HERETIC investigation', k: 'Finance Lab', a: () => goThen('finance', runHeretic) },
+        { n: 'Scan holdings with LADON', k: 'Finance Lab', a: () => goThen('finance', runLadon) },
+        { n: 'Simulate loading', k: 'State', a: () => simulateLoading(1600) },
+        { n: 'Simulate stale data', k: 'State', a: () => setMode('stale') },
+        { n: 'Simulate error', k: 'State', a: () => setMode('error') },
+        { n: 'Restore live data', k: 'State', a: () => setMode('ok') }
+      ]
+    );
+  }
+  function renderPal() {
+    const q = pin.value.trim().toLowerCase();
+    items = cmds().filter(c => !q || (c.n + ' ' + c.k).toLowerCase().indexOf(q) > -1);
+    sel = clamp(sel, 0, Math.max(0, items.length - 1));
+    pl.innerHTML = items.length ? items.map((c, i) => '<li role="option" data-i="' + i + '" aria-selected="' + (i === sel) + '"><span>' + c.n + '</span><small>' + c.k + '</small></li>').join('') : '<li class="empty">No matches</li>';
+    const s = pl.querySelector('[aria-selected="true"]'); if (s) s.scrollIntoView({ block: 'nearest' });
+  }
+  function openPal() { if (!dlg.showModal) return; $('#themeMenu').hidden = true; pin.value = ''; sel = 0; renderPal(); if (!dlg.open) dlg.showModal(); pin.focus(); }
+  function runCmd(i) { const c = items[i]; if (!c) return; dlg.close(); c.a(); }
+  pin.addEventListener('input', () => { sel = 0; renderPal(); });
+  pin.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); renderPal(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); renderPal(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runCmd(sel); }
+  });
+  pl.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) runCmd(+li.dataset.i); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  /* ---------- wiring ---------- */
+  function init() {
+    $('#tabs').innerHTML = D.tabs.map(t => '<button class="tab" data-id="' + t.id + '">' + t.label + '</button>').join('');
+    $('#themeMenu').innerHTML = D.themes.map(t => '<li role="option" data-id="' + t.id + '"><span class="sw" style="--a:' + t.a + ';--b:' + t.b + '"></span>' + t.name + '<small>' + t.note + '</small></li>').join('');
+    $('#kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K';
+
+    $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.id); });
+    $('#themeBtn').addEventListener('click', e => { e.stopPropagation(); const m = $('#themeMenu'); m.hidden = !m.hidden; $('#themeBtn').setAttribute('aria-expanded', String(!m.hidden)); });
+    $('#themeMenu').addEventListener('click', e => { const li = e.target.closest('li'); if (li) { setTheme(li.dataset.id); $('#themeMenu').hidden = true; $('#themeBtn').setAttribute('aria-expanded', 'false'); } });
+    document.addEventListener('click', e => { if (!e.target.closest('#themeMenu')) { $('#themeMenu').hidden = true; $('#themeBtn').setAttribute('aria-expanded', 'false'); } });
+    $('#palBtn').addEventListener('click', openPal);
+
+    const view = $('#view');
+    view.addEventListener('click', e => {
+      if (e.target.closest('[data-act="retry"]')) return retry();
+      if (e.target.closest('#tRun') && talos) return talos.run();
+      if (e.target.closest('#hxRun')) return runHeretic();
+      if (e.target.closest('#lnRun')) return runLadon();
+      const part = e.target.closest('[data-p]'); if (part) selectPart(part.dataset.p);
+    });
+    view.addEventListener('keydown', e => {
+      const g = e.target.closest('.hw-g');
+      if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectPart(g.dataset.p); }
+    });
+
+    document.addEventListener('keydown', e => {
+      const typing = /INPUT|TEXTAREA/.test((e.target.tagName || ''));
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dlg.open ? dlg.close() : openPal(); }
+      else if (e.key === '/' && !typing && !dlg.open) { e.preventDefault(); openPal(); }
+      else if (e.key === 'Escape') { $('#themeMenu').hidden = true; }
+    });
+
+    let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(drawCharts, 120); }).observe(view);
+    window.addEventListener('hashchange', route);
+
+    const want = qs.get('theme') || store.get('axiom-theme') || 'steel';
+    setTheme(want, !qs.get('theme'));
+    route();
+
+    if (!STILL) {
+      let up = D.uptime;
+      const tick = () => { const s = up++; $('#up').textContent = 'T+ ' + pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+      tick(); setInterval(tick, 1000);
+      setInterval(() => { walk(); const d = $('#hwDetail'); if (d && !document.hidden) d.innerHTML = hwDetail(); }, 2600);
+    } else {
+      const s = D.uptime; $('#up').textContent = 'T+ ' + pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60);
+    }
+  }
+  init();
+})();
