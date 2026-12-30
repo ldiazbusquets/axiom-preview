@@ -1,0 +1,2831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXIOM-01 — 3D SFF Homelab PC</title>
+  <script src="../vendor/three128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #05070b;
+      --panel: rgba(10, 12, 17, 0.88);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e5e7eb;
+      --muted: #8b93a1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hud-title {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-title h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: #f3f4f6;
+    }
+
+    .hud-title p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .controls-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      z-index: 10;
+      max-width: calc(100vw - 24px);
+    }
+
+    .divider {
+      width: 1px;
+      background: var(--border);
+      margin: 3px 4px;
+    }
+
+    button {
+      background: rgba(20, 23, 30, 0.86);
+      color: #d1d5db;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: rgba(34, 39, 49, 0.94);
+      border-color: rgba(209, 213, 219, 0.36);
+      color: #f9fafb;
+    }
+
+    button.active {
+      background: rgba(229, 231, 235, 0.16);
+      border-color: rgba(229, 231, 235, 0.56);
+      color: #f9fafb;
+    }
+
+    .spec-panel {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      width: 274px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 16px;
+      z-index: 10;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .spec-panel.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .spec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .spec-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      color: #9ca3af;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .spec-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #f9fafb;
+      line-height: 1.25;
+    }
+
+    .spec-close {
+      padding: 1px 7px;
+      font-size: 13px;
+      line-height: 1.4;
+      border-radius: 5px;
+    }
+
+    .spec-list {
+      display: grid;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+
+    .spec-key {
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .spec-val {
+      color: #e5e7eb;
+      text-align: right;
+      font-weight: 500;
+    }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(9, 11, 15, 0.94);
+      border: 1px solid rgba(209, 213, 219, 0.34);
+      color: #f3f4f6;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      z-index: 20;
+      transform: translate(12px, -28px);
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    @media (max-width: 720px) {
+      .spec-panel {
+        width: calc(100vw - 32px);
+        right: 16px;
+        top: auto;
+        bottom: 92px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud-title">
+    <h1>AXIOM-01</h1>
+    <p>Lian Li B4-mATX &middot; 420 &times; 191 &times; 288 mm (21.3 L) &middot; 1 unit = 1 mm</p>
+  </div>
+
+  <div class="spec-panel" id="specPanel">
+    <div class="spec-header">
+      <div>
+        <div class="spec-tag" id="specTag">Component</div>
+        <div class="spec-name" id="specName">Name</div>
+      </div>
+      <button class="spec-close" id="specClose" title="Close">&times;</button>
+    </div>
+    <div class="spec-list" id="specList"></div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <div class="controls-bar">
+    <button data-preset="front">Front</button>
+    <button data-preset="side">Side cutaway</button>
+    <button data-preset="top">Top</button>
+    <button data-preset="rear">Rear I/O</button>
+    <button data-preset="cpu">CPU cooler &amp; RAM</button>
+    <button data-preset="gpu">GPU</button>
+    <div class="divider"></div>
+    <button id="btnMesh">Transparent mesh</button>
+    <button id="btnAirflow">Airflow arrows</button>
+    <button id="btnRgb" class="active">RGB lighting</button>
+    <div class="divider"></div>
+    <button id="btnExplode">Explode</button>
+    <button id="btnAssemble" class="active">Assemble</button>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      const EMBED = /[?&]embed=1/.test(location.search);
+      if (EMBED) {
+        const st = document.createElement("style");
+        st.textContent = ".hud-title,.spec-panel,.controls-bar{display:none !important} html,body{background:transparent !important}";
+        document.head.appendChild(st);
+      }
+
+      // ---------------------------------------------------------
+      // SCENE, RENDERER & STUDIO LIGHTING (Matte black, low exposure)
+      // ---------------------------------------------------------
+      const scene = new THREE.Scene();
+      if (!EMBED) {
+        scene.background = new THREE.Color(0x05070b);
+        scene.fog = new THREE.Fog(0x05070b, 1150, 2900);
+      }
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.78;
+      document.body.appendChild(renderer.domElement);
+
+      const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 1, 5000);
+
+      const hemiLight = new THREE.HemisphereLight(0xd4d4d8, 0x09090b, 0.28);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfafafa, 0.98);
+      keyLight.position.set(420, 620, 540);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.near = 100;
+      keyLight.shadow.camera.far = 2000;
+      keyLight.shadow.camera.left = -450;
+      keyLight.shadow.camera.right = 450;
+      keyLight.shadow.camera.top = 450;
+      keyLight.shadow.camera.bottom = -450;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xe4e4e7, 0.48);
+      rimLight.position.set(-480, 320, -440);
+      scene.add(rimLight);
+
+      const fillLight = new THREE.DirectionalLight(0xd4d4d8, 0.22);
+      fillLight.position.set(-340, 120, 420);
+      scene.add(fillLight);
+
+      const underFill = new THREE.DirectionalLight(0xc4c4c8, 0.16);
+      underFill.position.set(160, -220, 260);
+      scene.add(underFill);
+
+      // Near-black floor with soft contact shadow only
+      const floorY = -10;
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(1800, 96),
+        new THREE.MeshStandardMaterial({
+          color: 0x06070a,
+          roughness: 0.92,
+          metalness: 0.04
+        })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = floorY;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      if (EMBED) floor.visible = false;
+
+      const softShadowCanvas = document.createElement("canvas");
+      softShadowCanvas.width = 512;
+      softShadowCanvas.height = 256;
+      const sctx = softShadowCanvas.getContext("2d");
+      sctx.clearRect(0, 0, 512, 256);
+      const sg = sctx.createRadialGradient(256, 128, 30, 256, 128, 235);
+      sg.addColorStop(0, "rgba(0, 0, 0, 0.86)");
+      sg.addColorStop(0.58, "rgba(0, 0, 0, 0.46)");
+      sg.addColorStop(1, "rgba(0, 0, 0, 0.0)");
+      sctx.save();
+      sctx.scale(1, 0.52);
+      sctx.translate(0, 118);
+      sctx.fillStyle = sg;
+      sctx.beginPath();
+      sctx.arc(256, 128, 235, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.restore();
+
+      const softShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(580, 320),
+        new THREE.MeshBasicMaterial({
+          map: new THREE.CanvasTexture(softShadowCanvas),
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      softShadow.rotation.x = -Math.PI / 2;
+      softShadow.position.y = floorY + 0.3;
+      scene.add(softShadow);
+
+      // ---------------------------------------------------------
+      // ORBIT CONTROLS
+      // ---------------------------------------------------------
+      const controls = {
+        target: new THREE.Vector3(0, 138, 0),
+        spherical: new THREE.Spherical(760, Math.PI * 0.39, Math.PI * 0.21),
+        targetSpherical: new THREE.Spherical(760, Math.PI * 0.39, Math.PI * 0.21),
+        targetLookAt: new THREE.Vector3(0, 138, 0),
+        autoRotate: true,
+        autoRotateSpeed: 0.002,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        panning: false,
+        transitioning: false
+      };
+
+      function updateCameraInstant() {
+        const offset = new THREE.Vector3().setFromSpherical(controls.spherical);
+        camera.position.copy(controls.target).add(offset);
+        camera.lookAt(controls.target);
+      }
+      updateCameraInstant();
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        controls.dragging = true;
+        controls.panning = e.button === 2 || e.shiftKey;
+        controls.lastX = e.clientX;
+        controls.lastY = e.clientY;
+        controls.transitioning = false;
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!controls.dragging) return;
+        const dx = e.clientX - controls.lastX;
+        const dy = e.clientY - controls.lastY;
+        controls.lastX = e.clientX;
+        controls.lastY = e.clientY;
+
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          controls.autoRotate = false;
+        }
+
+        if (controls.panning) {
+          const panSpeed = controls.spherical.radius * 0.0012;
+          const right = new THREE.Vector3();
+          const up = new THREE.Vector3();
+          camera.matrix.extractBasis(right, up, new THREE.Vector3());
+          controls.targetLookAt.addScaledVector(right, -dx * panSpeed);
+          controls.targetLookAt.addScaledVector(up, dy * panSpeed);
+        } else {
+          controls.targetSpherical.theta -= dx * 0.0065;
+          controls.targetSpherical.phi = THREE.MathUtils.clamp(
+            controls.targetSpherical.phi - dy * 0.0065,
+            0.08,
+            Math.PI * 0.495
+          );
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        controls.dragging = false;
+        controls.panning = false;
+      });
+
+      renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      renderer.domElement.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        controls.autoRotate = false;
+        controls.transitioning = false;
+        const scale = e.deltaY > 0 ? 1.08 : 0.92;
+        controls.targetSpherical.radius = THREE.MathUtils.clamp(
+          controls.targetSpherical.radius * scale,
+          155,
+          1650
+        );
+      }, { passive: false });
+
+      function setPresetCamera(radius, phi, theta, lookAt) {
+        controls.autoRotate = false;
+        controls.transitioning = true;
+        controls.targetSpherical.radius = radius;
+        controls.targetSpherical.phi = phi;
+        controls.targetSpherical.theta = theta;
+        controls.targetLookAt.copy(lookAt);
+      }
+
+      // ---------------------------------------------------------
+      // MATERIAL PALETTE (Neutral matte black, distinct finishes)
+      // ---------------------------------------------------------
+      const matPowderSteel = new THREE.MeshStandardMaterial({
+        color: 0x0d0e11,
+        roughness: 0.62,
+        metalness: 0.32
+      });
+
+      const matAnodizedAlum = new THREE.MeshStandardMaterial({
+        color: 0x15171b,
+        roughness: 0.36,
+        metalness: 0.72
+      });
+
+      const matMattePlastic = new THREE.MeshStandardMaterial({
+        color: 0x101114,
+        roughness: 0.72,
+        metalness: 0.08
+      });
+
+      const matDarkSteel = new THREE.MeshStandardMaterial({
+        color: 0x1a1c20,
+        roughness: 0.44,
+        metalness: 0.78
+      });
+
+      const matChromeSilver = new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        roughness: 0.28,
+        metalness: 0.88
+      });
+
+      const matEdgeLine = new THREE.LineBasicMaterial({
+        color: 0x52525b,
+        transparent: true,
+        opacity: 0.34
+      });
+
+      function addEdges(mesh, threshold = 26) {
+        const edges = new THREE.EdgesGeometry(mesh.geometry, threshold);
+        const line = new THREE.LineSegments(edges, matEdgeLine);
+        mesh.add(line);
+        return line;
+      }
+
+      // ---------------------------------------------------------
+      // PROCEDURAL TEXTURES (High-density mesh, mobo, PSU, RAM, CPU, hubs)
+      // ---------------------------------------------------------
+      function createMeshTexture(alphaMode) {
+        const size = 128;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = alphaMode ? "#ffffff" : "#0e0f12";
+        ctx.fillRect(0, 0, size, size);
+
+        const step = 16;
+        for (let y = 0; y < size + step; y += step) {
+          const xOffset = (Math.floor(y / step) % 2) * (step / 2);
+          for (let x = -step; x < size + step; x += step) {
+            ctx.beginPath();
+            ctx.arc(x + xOffset, y, 4.9, 0, Math.PI * 2);
+            ctx.fillStyle = alphaMode ? "#262626" : "#030304";
+            ctx.fill();
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const meshColorTex = createMeshTexture(false);
+      const meshAlphaTex = createMeshTexture(true);
+      const meshMaterials = [];
+
+      function makeMeshMaterial(repeatX, repeatY) {
+        const map = meshColorTex.clone();
+        map.needsUpdate = true;
+        map.repeat.set(repeatX, repeatY);
+        const alpha = meshAlphaTex.clone();
+        alpha.needsUpdate = true;
+        alpha.repeat.set(repeatX, repeatY);
+        const m = new THREE.MeshStandardMaterial({
+          map,
+          alphaMap: alpha,
+          transparent: true,
+          opacity: 0.97,
+          roughness: 0.62,
+          metalness: 0.28,
+          side: THREE.DoubleSide
+        });
+        meshMaterials.push(m);
+        return m;
+      }
+
+      function drawCorsairSail(ctx, cx, cy, scale, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = color;
+        const sails = [
+          [[-14, 12], [-18, -6], [-4, -14], [-8, 12]],
+          [[-3, 12], [-5, -16], [10, -24], [3, 12]],
+          [[7, 12], [11, -14], [24, -4], [14, 12]]
+        ];
+        sails.forEach((pts) => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          ctx.lineTo(pts[1][0], pts[1][1]);
+          ctx.quadraticCurveTo(pts[2][0], pts[2][1], pts[3][0], pts[3][1]);
+          ctx.closePath();
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      function makeCorsairHubTexture() {
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0e0f12";
+        ctx.fillRect(0, 0, 128, 128);
+        drawCorsairSail(ctx, 62, 66, 1.35, "#f3f4f6");
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeRogHubTexture(isCenter) {
+        const c = document.createElement("canvas");
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#111215";
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = "#9ca3af";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(64, 64, 52, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#d1d5db";
+        if (isCenter) {
+          ctx.font = "700 24px -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("ASUS", 64, 64);
+        } else {
+          // Stylized angular eye emblem
+          ctx.beginPath();
+          ctx.moveTo(28, 66);
+          ctx.lineTo(68, 44);
+          ctx.lineTo(100, 62);
+          ctx.lineTo(60, 82);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#111215";
+          ctx.beginPath();
+          ctx.moveTo(46, 65);
+          ctx.lineTo(74, 55);
+          ctx.lineTo(62, 71);
+          ctx.closePath();
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeSF750SideTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 384;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0d0e11";
+        ctx.fillRect(0, 0, 512, 384);
+        drawCorsairSail(ctx, 74, 210, 1.55, "#f3f4f6");
+        ctx.fillStyle = "#e5e7eb";
+        ctx.font = "600 30px -apple-system, sans-serif";
+        ctx.fillText("CORSAIR", 118, 220);
+        ctx.font = "700 96px -apple-system, sans-serif";
+        ctx.fillText("SF750", 296, 232);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeSF750GrilleTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 410;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0c0d10";
+        ctx.fillRect(0, 0, 512, 410);
+        // Subtle stamped triangle side vents matching photo
+        ctx.fillStyle = "#040405";
+        for (let r = 0; r < 14; r++) {
+          for (let col = 0; col < 18; col++) {
+            const x = 22 + col * 27;
+            const y = 18 + r * 28;
+            const dx = x - 256;
+            const dy = y - 205;
+            if (Math.hypot(dx, dy) > 155 && Math.hypot(dx, dy) < 255) {
+              ctx.beginPath();
+              ctx.moveTo(x, y);
+              ctx.lineTo(x + 14, y + 6);
+              ctx.lineTo(x + 2, y + 14);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        }
+        // Central triangular mesh opening (no concentric rings)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(256, 205, 146, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = "#040406";
+        ctx.fillRect(100, 50, 312, 310);
+        // Subtle dark fan blades visible beneath grille
+        ctx.fillStyle = "#16181d";
+        for (let i = 0; i < 7; i++) {
+          ctx.save();
+          ctx.translate(256, 205);
+          ctx.rotate((i / 7) * Math.PI * 2);
+          ctx.beginPath();
+          ctx.ellipse(68, 0, 54, 24, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.strokeStyle = "#1c1f24";
+        ctx.lineWidth = 6;
+        for (let i = -320; i <= 620; i += 34) {
+          ctx.beginPath();
+          ctx.moveTo(i, 40);
+          ctx.lineTo(i + 210, 380);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(i, 380);
+          ctx.lineTo(i + 210, 40);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(90, i);
+          ctx.lineTo(420, i);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#14161a";
+        ctx.beginPath();
+        ctx.arc(256, 205, 42, 0, Math.PI * 2);
+        ctx.fill();
+        drawCorsairSail(ctx, 256, 206, 0.82, "#3f3f46");
+        ctx.restore();
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeMoboTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0b0c0f";
+        ctx.fillRect(0, 0, 512, 512);
+        // Subtle grey/silver diagonal stripes matching Z390 M Gaming photo
+        ctx.strokeStyle = "#3f444d";
+        ctx.lineWidth = 10;
+        [
+          [[140, 260], [260, 120]],
+          [[240, 340], [340, 240]],
+          [[310, 190], [410, 310]],
+          [[180, 440], [300, 360]]
+        ].forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.stroke();
+        });
+        ctx.strokeStyle = "#20232a";
+        ctx.lineWidth = 2;
+        for (let i = 40; i < 470; i += 24) {
+          ctx.beginPath();
+          ctx.moveTo(i, 30);
+          ctx.lineTo(i, 480);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#d1d5db";
+        ctx.font = "700 20px -apple-system, sans-serif";
+        ctx.fillText("GIGABYTE", 184, 244);
+        ctx.fillStyle = "#9ca3af";
+        ctx.font = "600 13px -apple-system, sans-serif";
+        ctx.fillText("Z390 M GAMING", 174, 262);
+        // Small audio trace accent on bottom-left corner
+        ctx.strokeStyle = "#991b1b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(28, 390);
+        ctx.lineTo(86, 390);
+        ctx.lineTo(106, 482);
+        ctx.stroke();
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeRamSideTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 160;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0e0f13";
+        ctx.fillRect(0, 0, 512, 160);
+        // Top diamond cutouts
+        ctx.fillStyle = "#d4d4d8";
+        [72, 92, 112, 132, 378, 398, 418, 438].forEach((x) => {
+          ctx.beginPath();
+          ctx.moveTo(x, 18);
+          ctx.lineTo(x + 7, 25);
+          ctx.lineTo(x, 32);
+          ctx.lineTo(x - 7, 25);
+          ctx.closePath();
+          ctx.fill();
+        });
+        // Corsair logo centered near top
+        drawCorsairSail(ctx, 212, 46, 0.52, "#d1d5db");
+        ctx.fillStyle = "#d1d5db";
+        ctx.font = "600 18px -apple-system, sans-serif";
+        ctx.fillText("CORSAIR", 228, 52);
+        // Recessed badge
+        ctx.fillStyle = "#050608";
+        ctx.fillRect(128, 82, 256, 34);
+        ctx.strokeStyle = "#3f3f46";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(128, 82, 256, 34);
+        ctx.fillStyle = "#e5e7eb";
+        ctx.font = "700 20px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("VENGEANCE  PRO", 256, 106);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeCpuIhsTexture() {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#b4b8be";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = "#27272a";
+        ctx.font = "600 20px -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("INTEL CORE i7", 128, 102);
+        ctx.font = "700 22px -apple-system, sans-serif";
+        ctx.fillText("i7-9700K", 128, 134);
+        ctx.font = "500 16px -apple-system, sans-serif";
+        ctx.fillText("SRG15 3.60GHZ", 128, 162);
+        return new THREE.CanvasTexture(c);
+      }
+
+      // ---------------------------------------------------------
+      // INTERACTION REGISTRY & EXPLODE GUIDE LINES
+      // ---------------------------------------------------------
+      const interactiveParts = [];
+      const explodableGroups = [];
+      const spinningFans = [];
+      const explodeLinesGroup = new THREE.Group();
+      scene.add(explodeLinesGroup);
+
+      function registerPart(group, id, name, category, specs, explodeVec) {
+        group.userData = { id, name, category, specs, isPartRoot: true };
+        interactiveParts.push(group);
+        group.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.partRoot = group;
+            if (!child.userData.baseEmissive && child.material && child.material.emissive) {
+              child.userData.baseEmissive = child.material.emissive.clone();
+            }
+          }
+        });
+        if (explodeVec && (explodeVec[0] || explodeVec[1] || explodeVec[2])) {
+          const basePos = group.position.clone();
+          const explodeOffset = new THREE.Vector3(explodeVec[0], explodeVec[1], explodeVec[2]);
+          const lineGeo = new THREE.BufferGeometry().setFromPoints([
+            basePos.clone(),
+            basePos.clone()
+          ]);
+          const lineMat = new THREE.LineDashedMaterial({
+            color: 0x71717a,
+            dashSize: 5,
+            gapSize: 4,
+            transparent: true,
+            opacity: 0
+          });
+          const guideLine = new THREE.Line(lineGeo, lineMat);
+          guideLine.computeLineDistances();
+          explodeLinesGroup.add(guideLine);
+          explodableGroups.push({ group, basePos, explodeOffset, guideLine });
+        }
+      }
+
+      // ---------------------------------------------------------
+      // CURVED-BLADE AXIAL FAN BUILDER
+      // ---------------------------------------------------------
+      function buildCurvedBladeGeometry(innerR, hubR, thickness, widthScale) {
+        const shape = new THREE.Shape();
+        const r0 = hubR * 0.9;
+        const r1 = innerR * 0.95;
+        shape.moveTo(r0, -3.5 * widthScale);
+        shape.quadraticCurveTo(r0 + (r1 - r0) * 0.45, -10.8 * widthScale, r1, -5.8 * widthScale);
+        shape.quadraticCurveTo(r1 + 2.4, 1.0 * widthScale, r1 * 0.96, 8.2 * widthScale);
+        shape.quadraticCurveTo(r0 + (r1 - r0) * 0.5, 5.2 * widthScale, r0, 4.4 * widthScale);
+        shape.closePath();
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: Math.max(1.3, thickness * 0.13),
+          bevelEnabled: true,
+          bevelThickness: 0.3,
+          bevelSize: 0.2,
+          bevelSegments: 1,
+          curveSegments: 10
+        });
+        geo.center();
+        geo.translate((r0 + r1) * 0.5, 0, 0);
+        return geo;
+      }
+
+      const corsairHubTex = makeCorsairHubTexture();
+      const rogHubTexSide = makeRogHubTexture(false);
+      const rogHubTexMid = makeRogHubTexture(true);
+
+      function buildFan(opts) {
+        const {
+          diameter = 120,
+          thickness = 25,
+          bladeCount = 9,
+          bladeColor = 0x141519,
+          frameColor = 0x0d0e11,
+          hasWhiteRing = false,
+          hubTex = null,
+          spinDir = 1,
+          noFrame = false
+        } = opts;
+
+        const g = new THREE.Group();
+        const r = diameter / 2;
+        const innerR = r * 0.89;
+
+        if (!noFrame) {
+          const frameShape = new THREE.Shape();
+          const half = r;
+          const corner = 7;
+          frameShape.moveTo(-half + corner, -half);
+          frameShape.lineTo(half - corner, -half);
+          frameShape.quadraticCurveTo(half, -half, half, -half + corner);
+          frameShape.lineTo(half, half - corner);
+          frameShape.quadraticCurveTo(half, half, half - corner, half);
+          frameShape.lineTo(-half + corner, half);
+          frameShape.quadraticCurveTo(-half, half, -half, half - corner);
+          frameShape.lineTo(-half, -half + corner);
+          frameShape.quadraticCurveTo(-half, -half, -half + corner, -half);
+
+          const hole = new THREE.Path();
+          hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+          frameShape.holes.push(hole);
+
+          const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
+            depth: thickness,
+            bevelEnabled: true,
+            bevelThickness: 0.5,
+            bevelSize: 0.45,
+            bevelSegments: 2,
+            curveSegments: 32
+          });
+          frameGeo.center();
+
+          const frameMesh = new THREE.Mesh(
+            frameGeo,
+            new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.64, metalness: 0.14 })
+          );
+          frameMesh.castShadow = true;
+          frameMesh.receiveShadow = true;
+          g.add(frameMesh);
+        }
+
+        if (hasWhiteRing) {
+          const ringMat = new THREE.MeshStandardMaterial({
+            color: 0xf9fafb,
+            emissive: 0xe5e7eb,
+            emissiveIntensity: 0.85,
+            roughness: 0.28,
+            metalness: 0.04
+          });
+          const topRing = new THREE.Mesh(new THREE.TorusGeometry(innerR - 1.5, 1.85, 10, 48), ringMat);
+          topRing.position.z = thickness * 0.43;
+          g.add(topRing);
+
+          const botRing = topRing.clone();
+          botRing.position.z = -thickness * 0.43;
+          g.add(botRing);
+        }
+
+        const rotor = new THREE.Group();
+        const hubR = r * 0.30;
+        const hubSideMat = new THREE.MeshStandardMaterial({
+          color: hasWhiteRing ? 0xf3f4f6 : bladeColor,
+          roughness: hasWhiteRing ? 0.38 : 0.58,
+          metalness: 0.1
+        });
+        const hubCapMat = hubTex
+          ? new THREE.MeshStandardMaterial({ map: hubTex, roughness: 0.42, metalness: 0.18 })
+          : hubSideMat;
+
+        const hub = new THREE.Mesh(
+          new THREE.CylinderGeometry(hubR, hubR, thickness * 0.72, 24),
+          [hubSideMat, hubCapMat, hubCapMat]
+        );
+        hub.rotation.x = Math.PI / 2;
+        rotor.add(hub);
+
+        const bladeMat = new THREE.MeshStandardMaterial({
+          color: bladeColor,
+          roughness: hasWhiteRing ? 0.35 : 0.56,
+          metalness: hasWhiteRing ? 0.06 : 0.12
+        });
+        const widthScale = (diameter / 120) * (10 / Math.max(8, bladeCount));
+        const bladeGeo = buildCurvedBladeGeometry(innerR, hubR, thickness, widthScale);
+
+        for (let i = 0; i < bladeCount; i++) {
+          const bGroup = new THREE.Group();
+          bGroup.rotation.z = (i / bladeCount) * Math.PI * 2;
+          const blade = new THREE.Mesh(bladeGeo, bladeMat);
+          blade.rotation.x = 0.52 * spinDir;
+          bGroup.add(blade);
+          rotor.add(bGroup);
+        }
+
+        g.add(rotor);
+        g.userData.bladeMat = bladeMat;
+        spinningFans.push({ rotor, speed: 0.08 * spinDir });
+        return g;
+      }
+
+      // ---------------------------------------------------------
+      // 1. CASE: Lian Li B4-mATX (420 W x 191 D x 288 H mm)
+      // ---------------------------------------------------------
+      const W = 420, H = 288, D = 191;
+      const chassisGroup = new THREE.Group();
+      scene.add(chassisGroup);
+
+      const frameBase = new THREE.Group();
+      const railT = 5.5;
+
+      const postGeo = new THREE.BoxGeometry(railT, H, railT);
+      [
+        [-W / 2 + railT / 2, H / 2, -D / 2 + railT / 2],
+        [W / 2 - railT / 2, H / 2, -D / 2 + railT / 2],
+        [-W / 2 + railT / 2, H / 2, D / 2 - railT / 2],
+        [W / 2 - railT / 2, H / 2, D / 2 - railT / 2]
+      ].forEach(([x, y, z]) => {
+        const m = new THREE.Mesh(postGeo, matPowderSteel);
+        m.position.set(x, y, z);
+        addEdges(m);
+        frameBase.add(m);
+      });
+
+      const railXGeo = new THREE.BoxGeometry(W, railT, railT);
+      [
+        [0, railT / 2, -D / 2 + railT / 2],
+        [0, H - railT / 2, -D / 2 + railT / 2],
+        [0, railT / 2, D / 2 - railT / 2],
+        [0, H - railT / 2, D / 2 - railT / 2]
+      ].forEach(([x, y, z]) => {
+        const m = new THREE.Mesh(railXGeo, matPowderSteel);
+        m.position.set(x, y, z);
+        addEdges(m);
+        frameBase.add(m);
+      });
+
+      const railZGeo = new THREE.BoxGeometry(railT, railT, D);
+      [
+        [-W / 2 + railT / 2, railT / 2, 0],
+        [W / 2 - railT / 2, railT / 2, 0],
+        [-W / 2 + railT / 2, H - railT / 2, 0],
+        [W / 2 - railT / 2, H - railT / 2, 0]
+      ].forEach(([x, y, z]) => {
+        const m = new THREE.Mesh(railZGeo, matPowderSteel);
+        m.position.set(x, y, z);
+        addEdges(m);
+        frameBase.add(m);
+      });
+
+      // Internal vertical motherboard tray
+      const moboTray = new THREE.Mesh(new THREE.BoxGeometry(W - 22, H - 18, 2.2), matPowderSteel);
+      moboTray.position.set(0, H / 2, -80);
+      frameBase.add(moboTray);
+
+      // Front-top I/O strip (Power button, 2x USB-A, 1x USB-C, audio jack)
+      const ioBar = new THREE.Mesh(new THREE.BoxGeometry(22, 3, D - 16), matAnodizedAlum);
+      ioBar.position.set(W / 2 - 15, H - 1.5, 0);
+      addEdges(ioBar);
+      frameBase.add(ioBar);
+
+      const pwrBtn = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2.5, 20), matDarkSteel);
+      pwrBtn.position.set(W / 2 - 15, H + 0.2, 0);
+      frameBase.add(pwrBtn);
+
+      const powerLed = new THREE.Mesh(
+        new THREE.SphereGeometry(1.7, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf9fafb, emissive: 0xe5e7eb, emissiveIntensity: 1.6 })
+      );
+      powerLed.position.set(W / 2 - 15, H + 1.2, 12);
+      frameBase.add(powerLed);
+
+      [-42, -24].forEach((z) => {
+        const usbA = new THREE.Mesh(new THREE.BoxGeometry(5, 2.5, 11), matMattePlastic);
+        usbA.position.set(W / 2 - 15, H + 0.2, z);
+        frameBase.add(usbA);
+      });
+      const usbC = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.5, 8.5), matMattePlastic);
+      usbC.position.set(W / 2 - 15, H + 0.2, 28);
+      frameBase.add(usbC);
+      const audioJack = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 2.5, 12), matMattePlastic);
+      audioJack.position.set(W / 2 - 15, H + 0.2, 46);
+      frameBase.add(audioJack);
+
+      // Four low-profile angled feet matching B4-mATX photos (10 mm tall, Y = -10..0)
+      [
+        [-W / 2 + 34, -5, -D / 2 + 24],
+        [W / 2 - 34, -5, -D / 2 + 24],
+        [-W / 2 + 34, -5, D / 2 - 24],
+        [W / 2 - 34, -5, D / 2 - 24]
+      ].forEach(([x, y, z]) => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(34, 10, 22), matMattePlastic);
+        foot.position.set(x, y, z);
+        foot.castShadow = true;
+        addEdges(foot);
+        frameBase.add(foot);
+      });
+
+      chassisGroup.add(frameBase);
+      registerPart(
+        frameBase,
+        "chassis",
+        "Lian Li B4-mATX (DAN Cases)",
+        "Chassis",
+        [
+          ["Dimensions", "420 × 191 × 288 mm"],
+          ["Volume", "21.3 L"],
+          ["Finish", "Matte black perforated steel"],
+          ["Front-top I/O", "Power, 2× USB-A, USB-C, audio"],
+          ["Mounts", "SFX PSU, 3 × 120 bottom, 2 × slim top"]
+        ],
+        [0, 0, 0]
+      );
+
+      // Perforated steel mesh panels (panels explode furthest)
+      const sideMeshFront = new THREE.Group();
+      const sfm = new THREE.Mesh(new THREE.PlaneGeometry(W - 10, H - 10), makeMeshMaterial(14, 9.5));
+      sfm.position.set(0, H / 2, D / 2 - 0.8);
+      sideMeshFront.add(sfm);
+      chassisGroup.add(sideMeshFront);
+      registerPart(
+        sideMeshFront,
+        "mesh_side",
+        "Side Perforated Mesh Panel",
+        "Chassis Panel",
+        [["Material", "Matte black perforated steel"], ["Side", "Component side (Z+)"]],
+        [0, 0, 250]
+      );
+
+      const sideMeshBack = new THREE.Group();
+      const sbm = new THREE.Mesh(new THREE.PlaneGeometry(W - 10, H - 10), makeMeshMaterial(14, 9.5));
+      sbm.position.set(0, H / 2, -D / 2 + 0.8);
+      sideMeshBack.add(sbm);
+      chassisGroup.add(sideMeshBack);
+      registerPart(
+        sideMeshBack,
+        "mesh_back",
+        "Rear-side Mesh Panel",
+        "Chassis Panel",
+        [["Material", "Matte black perforated steel"], ["Side", "Motherboard tray side (Z-)"]],
+        [0, 0, -210]
+      );
+
+      const frontMesh = new THREE.Group();
+      const fm = new THREE.Mesh(new THREE.PlaneGeometry(D - 10, H - 10), makeMeshMaterial(6.5, 9.5));
+      fm.rotation.y = Math.PI / 2;
+      fm.position.set(W / 2 - 0.8, H / 2, 0);
+      frontMesh.add(fm);
+      chassisGroup.add(frontMesh);
+      registerPart(
+        frontMesh,
+        "mesh_front",
+        "Front Perforated Mesh Panel",
+        "Chassis Panel",
+        [["Material", "Matte black perforated steel"], ["Dimensions", "191 × 288 mm"]],
+        [210, 0, 0]
+      );
+
+      const rearMesh = new THREE.Group();
+      const rm = new THREE.Mesh(new THREE.PlaneGeometry(D - 10, H - 10), makeMeshMaterial(6.5, 9.5));
+      rm.rotation.y = Math.PI / 2;
+      rm.position.set(-W / 2 + 0.8, H / 2, 0);
+      rearMesh.add(rm);
+      chassisGroup.add(rearMesh);
+      registerPart(
+        rearMesh,
+        "mesh_rear",
+        "Rear Perforated Mesh Panel",
+        "Chassis Panel",
+        [["Material", "Matte black perforated steel"], ["Role", "I/O cutout & rear exhaust"]],
+        [-210, 0, 0]
+      );
+
+      const topMesh = new THREE.Group();
+      const tm = new THREE.Mesh(new THREE.PlaneGeometry(W - 36, D - 10), makeMeshMaterial(13, 6.5));
+      tm.rotation.x = -Math.PI / 2;
+      tm.position.set(-13, H - 0.8, 0);
+      topMesh.add(tm);
+      chassisGroup.add(topMesh);
+      registerPart(
+        topMesh,
+        "mesh_top",
+        "Top Perforated Mesh Panel",
+        "Chassis Panel",
+        [["Material", "Matte black perforated steel"], ["Fans below", "2 × 120 mm slim exhaust"]],
+        [0, 195, 0]
+      );
+
+      const bottomMesh = new THREE.Mesh(new THREE.PlaneGeometry(W - 10, D - 10), makeMeshMaterial(14, 6.5));
+      bottomMesh.rotation.x = Math.PI / 2;
+      bottomMesh.position.set(0, 0.8, 0);
+      chassisGroup.add(bottomMesh);
+
+      // =========================================================
+      // v4 — components rebuilt against reference photos
+      // =========================================================
+      const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+      function canvasTex(w, h, draw, repeat) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        draw(ctx, w, h);
+        const t = new THREE.CanvasTexture(c);
+        t.anisotropy = maxAniso;
+        if (repeat) {
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.RepeatWrapping;
+        }
+        return t;
+      }
+
+      function lcg(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return () => (s = (s * 16807) % 2147483647) / 2147483647;
+      }
+
+      function addBox(parent, sx, sy, sz, x, y, z, mat, edges) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        if (edges) addEdges(m, 30);
+        parent.add(m);
+        return m;
+      }
+
+      function cyl(parent, r, len, axis, x, y, z, mat, seg) {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg || 20), mat);
+        if (axis === "z") m.rotation.x = Math.PI / 2;
+        else if (axis === "x") m.rotation.z = Math.PI / 2;
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        parent.add(m);
+        return m;
+      }
+
+      function extrudePoly(points, depth, mat, bevel) {
+        const sh = new THREE.Shape();
+        points.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, {
+          depth,
+          bevelEnabled: !!bevel,
+          bevelThickness: bevel || 0,
+          bevelSize: bevel || 0,
+          bevelSegments: 2,
+          curveSegments: 4
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      }
+
+      function extrudeHoles(points, holes, depth, mat, bevel) {
+        const sh = new THREE.Shape();
+        points.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+        sh.closePath();
+        holes.forEach(([cx, cy, r]) => {
+          const h = new THREE.Path();
+          h.absarc(cx, cy, r, 0, Math.PI * 2, true);
+          sh.holes.push(h);
+        });
+        const geo = new THREE.ExtrudeGeometry(sh, {
+          depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 40
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      }
+
+      // shape (x, y, z) -> (z, x, y): shape x = length (Y), shape y = height (Z), extrusion = thickness (X)
+      const PERM = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+
+      const rgbState = { on: true, bars: [], rings: [], blades: [] };
+      const rainbowBase = canvasTex(256, 8, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        [[0, "#ff3ec8"], [0.17, "#7a5cff"], [0.34, "#1fb6ff"], [0.5, "#2dffb0"], [0.67, "#f4ff4a"], [0.84, "#ff9a3c"], [1, "#ff3ec8"]]
+          .forEach(([p, col]) => g.addColorStop(p, col));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }, true);
+
+      const matBlackFin = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.52, metalness: 0.5 });
+      const matBlackPipe = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.4, metalness: 0.6 });
+      const matCableBlack = new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.85, metalness: 0.04 });
+      const matGold = new THREE.MeshStandardMaterial({ color: 0xc9a24d, roughness: 0.32, metalness: 0.92 });
+      const matSlotSteel = new THREE.MeshStandardMaterial({ color: 0xb6bbc3, roughness: 0.34, metalness: 0.85 });
+      const matSlotBlack = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.7, metalness: 0.1 });
+      const matDimmSlot = new THREE.MeshStandardMaterial({ color: 0x2b2e34, roughness: 0.55, metalness: 0.3 });
+      const matArmor = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.46, metalness: 0.55 });
+      const matArmorHi = new THREE.MeshStandardMaterial({ color: 0x191a1e, roughness: 0.4, metalness: 0.6 });
+      const matRedPaint = new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.5, metalness: 0.2 });
+
+      // ---------------------------------------------------------
+      // 2. MOTHERBOARD: Gigabyte Z390 M Gaming (244 x 244 mm)
+      // Vertical on the tray; board centre (-81, 146), PCB face at Z = -72.8
+      // ---------------------------------------------------------
+      const BX = -81, BY = 146, BZ = -74;
+      const Z0 = 1.2;
+
+      function makeBoardTex() {
+        const S = 1024 / 244;
+        const X = (x) => (x + 122) * S;
+        const Y = (y) => (122 - y) * S;
+        return canvasTex(1024, 1024, (ctx) => {
+          ctx.fillStyle = "#0c0b0c";
+          ctx.fillRect(0, 0, 1024, 1024);
+          const band = (x1, y1, x2, y2, w, col) => {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = w * S;
+            ctx.beginPath();
+            ctx.moveTo(X(x1), Y(y1));
+            ctx.lineTo(X(x2), Y(y2));
+            ctx.stroke();
+          };
+          for (let i = 0; i < 17; i++) {
+            band(-210 + i * 20, 135, -210 + i * 20 + 270, -135, 6 + (i % 3) * 2.2, i % 2 ? "#33363c" : "#464a52");
+          }
+          for (let i = 0; i < 9; i++) {
+            band(-140 + i * 24, -135, -140 + i * 24 + 120, -15, 5.5, "#393c43");
+          }
+          ctx.fillStyle = "rgba(8,8,9,0.55)";
+          ctx.fillRect(X(-122), Y(122), 244 * S, 36 * S);
+          // mounting holes with white rings
+          [[47, -36], [88, 14], [100, -34], [30, -97], [-100, 112], [112, 112], [-16, 96], [60, -100]].forEach(([x, y]) => {
+            ctx.fillStyle = "#d8d8dc";
+            ctx.beginPath();
+            ctx.arc(X(x), Y(y), 3.6 * S, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#101012";
+            ctx.beginPath();
+            ctx.arc(X(x), Y(y), 1.7 * S, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          // small chips / passives
+          const r = lcg(11);
+          for (let i = 0; i < 260; i++) {
+            const x = -118 + r() * 236, y = -118 + r() * 236;
+            ctx.fillStyle = r() > 0.5 ? "#141517" : "#1b1c1f";
+            ctx.fillRect(X(x), Y(y), (1.2 + r() * 3.2) * S, (1 + r() * 2.2) * S);
+          }
+          // audio gold caps + isolation trace
+          [[-117, -93], [-112, -93], [-117, -99], [-112, -99]].forEach(([x, y]) => {
+            ctx.fillStyle = "#c8902e";
+            ctx.beginPath();
+            ctx.arc(X(x), Y(y), 2.1 * S, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.strokeStyle = "#a5202a";
+          ctx.lineWidth = 0.8 * S;
+          ctx.beginPath();
+          ctx.moveTo(X(-117), Y(-44));
+          ctx.lineTo(X(-117), Y(-70));
+          ctx.lineTo(X(-104), Y(-76));
+          ctx.lineTo(X(-84), Y(-76));
+          ctx.stroke();
+          // silkscreen
+          ctx.fillStyle = "rgba(232,232,236,0.92)";
+          ctx.font = `700 ${3.1 * S}px Arial, sans-serif`;
+          ctx.fillText("GIGABYTE", X(-58), Y(-26.5));
+          ctx.font = `700 ${3.1 * S}px Arial, sans-serif`;
+          ctx.fillText("Z390 M GAMING", X(-58), Y(-30.4));
+          ctx.save();
+          ctx.translate(X(92), Y(-16));
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = "rgba(210,210,216,0.8)";
+          ctx.font = `600 ${2.6 * S}px Arial, sans-serif`;
+          ctx.fillText("DDR4  Socket 1151  Support 8th Gen Intel Core processors", 0, 0);
+          ctx.restore();
+          // header strip at the bottom edge
+          ctx.fillStyle = "#050506";
+          [[-96, 8], [-62, 14], [-30, 14], [4, 16], [34, 16], [66, 22]].forEach(([x, w]) => {
+            ctx.fillRect(X(x), Y(-110), w * S, 5.4 * S);
+          });
+        });
+      }
+
+      function makeVrmLeftTex() {
+        return canvasTex(192, 768, (ctx, w, h) => {
+          ctx.fillStyle = "#121316";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#050506";
+          for (let y = 24; y < h - 24; y += 22) ctx.fillRect(14, y, w - 28, 3);
+          ctx.save();
+          ctx.translate(w / 2 + 14, h / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = "#d0d3d9";
+          ctx.font = "800 64px Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("GIGABYTE", 0, 0);
+          ctx.restore();
+        });
+      }
+
+      function makeVrmTopTex() {
+        return canvasTex(640, 192, (ctx, w, h) => {
+          ctx.fillStyle = "#111215";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#33363c";
+          [[250, 0], [330, 0]].forEach(([x]) => {
+            ctx.beginPath();
+            ctx.moveTo(x + 70, 0);
+            ctx.lineTo(x + 100, 0);
+            ctx.lineTo(x + 30, h);
+            ctx.lineTo(x, h);
+            ctx.closePath();
+            ctx.fill();
+          });
+        });
+      }
+
+      function makeChipsetTex() {
+        return canvasTex(368, 352, (ctx, w, h) => {
+          ctx.fillStyle = "#0f1013";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#3a3d44";
+          [[80, 0], [170, 0], [260, 0]].forEach(([x]) => {
+            ctx.beginPath();
+            ctx.moveTo(x + 40, 0);
+            ctx.lineTo(x + 64, 0);
+            ctx.lineTo(x + 6, h);
+            ctx.lineTo(x - 18, h);
+            ctx.closePath();
+            ctx.fill();
+          });
+          ctx.fillStyle = "rgba(0,0,0,0.5)";
+          for (let y = 10; y < h; y += 14) ctx.fillRect(0, y, w, 2);
+        });
+      }
+
+      function makeIoPortsTex() {
+        // rear face of the I/O armor; canvas u -> +Z (outward), v -> +Y
+        return canvasTex(180, 1360, (ctx, w, h) => {
+          ctx.fillStyle = "#08090a";
+          ctx.fillRect(0, 0, w, h);
+          const port = (y, hgt, col, inner) => {
+            ctx.fillStyle = "#1d1f23";
+            ctx.fillRect(14, y, w - 28, hgt);
+            ctx.fillStyle = inner || "#030304";
+            ctx.fillRect(22, y + 8, w - 44, hgt - 16);
+            if (col) {
+              ctx.fillStyle = col;
+              ctx.fillRect(34, y + hgt * 0.42, w - 68, hgt * 0.16);
+            }
+          };
+          port(40, 160, null, "#d8d8dc");            // DVI-D (white)
+          port(220, 110, null, "#0b0b0d");           // HDMI
+          port(350, 120, "#1d6fe0");                 // USB 3.1 blue
+          port(490, 120, "#1d6fe0");
+          port(630, 120, "#16171a");                 // USB 2.0
+          port(770, 120, "#16171a");
+          port(910, 180, null, "#0b0b0d");           // RJ45
+          [["#e86bb4", 1130], ["#74c34b", 1210], ["#4aa3df", 1290]].forEach(([col, y]) => {
+            ctx.fillStyle = "#1d1f23";
+            ctx.beginPath();
+            ctx.arc(w / 2, y, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(w / 2, y, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#030304";
+            ctx.beginPath();
+            ctx.arc(w / 2, y, 9, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
+      }
+
+      const moboGroup = new THREE.Group();
+      moboGroup.position.set(BX, BY, BZ);
+
+      const pcbSideMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.65, metalness: 0.14 });
+      const pcbFrontMat = new THREE.MeshStandardMaterial({ map: makeBoardTex(), roughness: 0.6, metalness: 0.14 });
+      const pcb = new THREE.Mesh(
+        new THREE.BoxGeometry(244, 244, 2.4),
+        [pcbSideMat, pcbSideMat, pcbSideMat, pcbSideMat, pcbFrontMat, pcbSideMat]
+      );
+      pcb.castShadow = true;
+      pcb.receiveShadow = true;
+      addEdges(pcb, 40);
+      moboGroup.add(pcb);
+
+      // I/O armor (layered, with red accent line)
+      const armor = extrudePoly(
+        [[-128, 124], [-100, 124], [-72, 100], [-72, -24], [-96, -56], [-128, -56]], 24, matArmor, 1.2
+      );
+      armor.position.z = Z0 + 1.2;
+      moboGroup.add(armor);
+      const armorHi = extrudePoly(
+        [[-120, 112], [-98, 116], [-80, 96], [-80, -20], [-98, -44], [-120, -44]], 2.5, matArmorHi, 0.6
+      );
+      armorHi.position.z = Z0 + 26.4;
+      moboGroup.add(armorHi);
+      const redLine1 = new THREE.Mesh(new THREE.BoxGeometry(141.3, 1.5, 0.6), matRedPaint);
+      redLine1.position.set(-102.5, 44, Z0 + 30.2);
+      redLine1.rotation.z = Math.atan2(-140, 19);
+      moboGroup.add(redLine1);
+      const redLine2 = new THREE.Mesh(new THREE.BoxGeometry(28, 1.5, 0.6), matRedPaint);
+      redLine2.position.set(-101.5, -37, Z0 + 30.2);
+      redLine2.rotation.z = Math.atan2(-22, -17);
+      moboGroup.add(redLine2);
+      const ioPorts = new THREE.Mesh(
+        new THREE.PlaneGeometry(22, 170),
+        new THREE.MeshStandardMaterial({ map: makeIoPortsTex(), roughness: 0.6, metalness: 0.3 })
+      );
+      ioPorts.rotation.y = -Math.PI / 2;
+      ioPorts.position.set(-128.4, 36, Z0 + 14);
+      moboGroup.add(ioPorts);
+
+      // VRM heatsinks
+      const vrmLeftMat = new THREE.MeshStandardMaterial({ map: makeVrmLeftTex(), roughness: 0.5, metalness: 0.5 });
+      const vrmLeft = new THREE.Mesh(
+        new THREE.BoxGeometry(26, 96, 22),
+        [matArmor, matArmor, matArmor, matArmor, vrmLeftMat, matArmor]
+      );
+      vrmLeft.position.set(-60, 52, Z0 + 11);
+      vrmLeft.castShadow = true;
+      addEdges(vrmLeft, 30);
+      moboGroup.add(vrmLeft);
+
+      const vrmTopMat = new THREE.MeshStandardMaterial({ map: makeVrmTopTex(), roughness: 0.5, metalness: 0.5 });
+      const vrmTop = new THREE.Mesh(
+        new THREE.BoxGeometry(82, 24, 22),
+        [matArmor, matArmor, matArmor, matArmor, vrmTopMat, matArmor]
+      );
+      vrmTop.position.set(-3, 109, Z0 + 11);
+      vrmTop.castShadow = true;
+      addEdges(vrmTop, 30);
+      moboGroup.add(vrmTop);
+
+      const chipMat = new THREE.MeshStandardMaterial({ map: makeChipsetTex(), roughness: 0.5, metalness: 0.5 });
+      const chipset = new THREE.Mesh(
+        new THREE.BoxGeometry(46, 44, 11),
+        [matArmor, matArmor, matArmor, matArmor, chipMat, matArmor]
+      );
+      chipset.position.set(78, -65, Z0 + 5.5);
+      chipset.castShadow = true;
+      addEdges(chipset, 30);
+      moboGroup.add(chipset);
+
+      // VRM capacitors (silver tops) beside left VRM and below the top VRM
+      for (let i = 0; i < 8; i++) {
+        cyl(moboGroup, 3.3, 9, "z", -38, 100 - i * 11.5, Z0 + 4.5, matChromeSilver, 14);
+      }
+      for (let i = 0; i < 5; i++) {
+        cyl(moboGroup, 3.3, 9, "z", -26 + i * 9, 92, Z0 + 4.5, matChromeSilver, 14);
+      }
+
+      // LGA1151 socket
+      const matSocket = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.6, metalness: 0.2 });
+      addBox(moboGroup, 50, 50, 3, 0, 43, Z0 + 1.5, matSocket, true);
+      [[0, 64.5, 46, 3.4], [0, 21.5, 46, 3.4], [-22.5, 43, 3.4, 40], [22.5, 43, 3.4, 40]].forEach(([x, y, sx, sy]) => {
+        addBox(moboGroup, sx, sy, 1.8, x, y, Z0 + 4, matChromeSilver, false);
+      });
+      cyl(moboGroup, 1.1, 46, "y", 27, 43, Z0 + 5.2, matChromeSilver, 10);
+      cyl(moboGroup, 1.1, 10, "x", 22.5, 21, Z0 + 5.2, matChromeSilver, 10);
+
+      // DIMM slots (4) + latches
+      for (let i = 0; i < 4; i++) {
+        const sx = 61 + i * 8.4;
+        addBox(moboGroup, 5.6, 137, 8.5, sx, 46.5, Z0 + 4.25, matDimmSlot, false);
+        addBox(moboGroup, 5.6, 6, 10, sx, 46.5 + 69, Z0 + 5, matDimmSlot, false);
+        addBox(moboGroup, 5.6, 6, 10, sx, 46.5 - 69, Z0 + 5, matDimmSlot, false);
+      }
+
+      // 24-pin, EPS, SATA
+      addBox(moboGroup, 15, 52, 11, 112, 75.5, Z0 + 5.5, matMattePlastic, true);
+      addBox(moboGroup, 26, 11, 11, -62, 117, Z0 + 5.5, matMattePlastic, true);
+      addBox(moboGroup, 20, 22, 8, 108, 22, Z0 + 4, matMattePlastic, true);
+      addBox(moboGroup, 20, 22, 8, 108, -4, Z0 + 4, matMattePlastic, true);
+
+      // PCIe: armored x16, x1, x16 (x4)
+      addBox(moboGroup, 91, 8.4, 11, -60.5, -34, Z0 + 5.5, matSlotSteel, true);
+      addBox(moboGroup, 86, 2.6, 0.6, -60.5, -34, Z0 + 11.2, matSlotBlack, false);
+      addBox(moboGroup, 27, 6.8, 9, -91.5, -62, Z0 + 4.5, matMattePlastic, true);
+      addBox(moboGroup, 91, 6.8, 9, -60.5, -96, Z0 + 4.5, matMattePlastic, true);
+
+      // CMOS battery
+      cyl(moboGroup, 11.5, 2.4, "z", 9, -54, Z0 + 1.2, matMattePlastic, 24);
+      cyl(moboGroup, 10, 3.4, "z", 9, -54, Z0 + 2.4, matChromeSilver, 24);
+
+      // Empty M.2 slot (2260/2280) with dashed outline & close-up label
+      const m2Center = new THREE.Vector3(-28, -48, 1.9);
+      const m2Outline = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-11, -30, 0),
+          new THREE.Vector3(11, -30, 0),
+          new THREE.Vector3(11, 30, 0),
+          new THREE.Vector3(-11, 30, 0),
+          new THREE.Vector3(-11, -30, 0)
+        ]),
+        new THREE.LineDashedMaterial({ color: 0xd97706, dashSize: 5, gapSize: 3.5 })
+      );
+      m2Outline.computeLineDistances();
+      m2Outline.position.copy(m2Center);
+      moboGroup.add(m2Outline);
+      addBox(moboGroup, 22, 5, 5.5, m2Center.x, m2Center.y + 33, Z0 + 2.6, matMattePlastic, false);
+      cyl(moboGroup, 2.4, 4, "z", m2Center.x, m2Center.y - 31, Z0 + 2, matChromeSilver, 12);
+
+      const lblCanvas = document.createElement("canvas");
+      lblCanvas.width = 384;
+      lblCanvas.height = 68;
+      const lctx = lblCanvas.getContext("2d");
+      lctx.fillStyle = "rgba(10, 12, 16, 0.92)";
+      lctx.strokeStyle = "rgba(217, 119, 6, 0.9)";
+      lctx.lineWidth = 3;
+      lctx.fillRect(6, 8, 372, 52);
+      lctx.strokeRect(6, 8, 372, 52);
+      lctx.font = "600 26px -apple-system, sans-serif";
+      lctx.fillStyle = "#fde68a";
+      lctx.textAlign = "center";
+      lctx.textBaseline = "middle";
+      lctx.fillText("M.2 slot, empty", 192, 34);
+
+      const m2Label = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: new THREE.CanvasTexture(lblCanvas),
+          transparent: true,
+          opacity: 0,
+          depthTest: false
+        })
+      );
+      m2Label.scale.set(48, 8.5, 1);
+      m2Label.position.set(m2Center.x, m2Center.y, 14);
+      m2Label.renderOrder = 20;
+      moboGroup.add(m2Label);
+
+      scene.add(moboGroup);
+      registerPart(
+        moboGroup,
+        "motherboard",
+        "Gigabyte Z390 M Gaming",
+        "Motherboard (mATX)",
+        [
+          ["Form factor", "mATX, 244 × 244 mm"],
+          ["Socket", "LGA 1151 (Z390)"],
+          ["Memory", "4 × DDR4 DIMM slots"],
+          ["Expansion", "Steel PCIe x16, x16 (x4), x1"],
+          ["Storage", "M.2 slot, empty (SSD later)"]
+        ],
+        [0, 0, -95]
+      );
+
+      // ---------------------------------------------------------
+      // 3. CPU + COOLER: Intel i7-9700K under Noctua NH-D12L chromax.black
+      // 125 W x 112 D x 145 H, 5 heatpipes, one NF-A12x25 fan between the towers
+      // Local axes: X = fan axis (rear -> front), Y = 125 mm width, Z = up from the IHS
+      // ---------------------------------------------------------
+      const coolerGroup = new THREE.Group();
+      coolerGroup.position.set(BX, BY + 43, BZ + 9.0);
+
+      addBox(coolerGroup, 37.5, 37.5, 1.1, 0, 0, -4.05,
+        new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.5, metalness: 0.2 }), false);
+      const ihs = new THREE.Mesh(
+        new THREE.BoxGeometry(32, 32, 3.5),
+        [matChromeSilver, matChromeSilver, matChromeSilver, matChromeSilver,
+         new THREE.MeshStandardMaterial({ map: makeCpuIhsTexture(), roughness: 0.3, metalness: 0.85 }),
+         matChromeSilver]
+      );
+      ihs.position.z = -1.75;
+      coolerGroup.add(ihs);
+
+      // base block + mounting crossbar + spring screws
+      addBox(coolerGroup, 40, 42, 9, 0, 0, 4.5, matBlackFin, false);
+      addBox(coolerGroup, 14, 104, 4, 0, 0, 14.5, matBlackFin, false);
+      [-38, 38].forEach((sy) => {
+        for (let k = 0; k < 6; k++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.8, 6, 14), matBlackPipe);
+          ring.position.set(0, sy, 17 + k * 1.2);
+          coolerGroup.add(ring);
+        }
+        cyl(coolerGroup, 3, 2.5, "z", 0, sy, 24.5, matBlackPipe, 12);
+      });
+
+      // 5 U-shaped heatpipes, 6 mm
+      const pipeYBase = [-14, -7, 0, 7, 14];
+      const pipeYTower = [-43, -21.5, 0, 21.5, 43];
+      const RX = -35, FX = 29;
+      pipeYBase.forEach((yb, i) => {
+        const yt = pipeYTower[i];
+        const mid = THREE.MathUtils.lerp(yt, yb, 0.55);
+        const pts = [
+          new THREE.Vector3(RX, yt, 140),
+          new THREE.Vector3(RX, yt, 70),
+          new THREE.Vector3(RX, mid, 38),
+          new THREE.Vector3(RX + 8, yb, 22),
+          new THREE.Vector3(-12, yb, 12.5),
+          new THREE.Vector3(0, yb, 11.5),
+          new THREE.Vector3(12, yb, 12.5),
+          new THREE.Vector3(FX - 5, yb, 22),
+          new THREE.Vector3(FX, mid, 38),
+          new THREE.Vector3(FX, yt, 70),
+          new THREE.Vector3(FX, yt, 140)
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 3, 10, false), matBlackPipe);
+        tube.castShadow = true;
+        coolerGroup.add(tube);
+        [RX, FX].forEach((tx) => {
+          cyl(coolerGroup, 3, 5, "z", tx, yt, 141.5, matBlackPipe, 12);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), matBlackPipe);
+          dome.rotation.x = Math.PI / 2;
+          dome.position.set(tx, yt, 144);
+          coolerGroup.add(dome);
+        });
+      });
+
+      // fin stacks (rear 50 mm, front 35.5 mm), 43 plates at 2.3 mm pitch
+      function addFinTower(x0, x1) {
+        const count = 43;
+        const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(x1 - x0, 125, 1.0), matBlackFin, count);
+        const m4 = new THREE.Matrix4();
+        for (let i = 0; i < count; i++) {
+          m4.makeTranslation((x0 + x1) / 2, 0, 41 + i * 2.3);
+          inst.setMatrixAt(i, m4);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        inst.frustumCulled = false;
+        coolerGroup.add(inst);
+      }
+      addFinTower(-63, -13);
+      addFinTower(13, 48.5);
+
+      // NF-A12x25 chromax.black.swap, 120 x 25 mm, clipped between the towers
+      const cpuFan = buildFan({
+        diameter: 120,
+        thickness: 25,
+        bladeCount: 9,
+        bladeColor: 0x121316,
+        frameColor: 0x0b0b0d,
+        hubSideColor: 0x0b0b0d,
+        spinDir: 1
+      });
+      cpuFan.rotation.y = Math.PI / 2;
+      cpuFan.position.set(0, 0, 84.5);
+      coolerGroup.add(cpuFan);
+
+      // fan retention wire clips
+      [[-13.6, 1], [13.6, -1]].forEach(([wx, dir]) => {
+        const wp = [
+          new THREE.Vector3(wx, 57, 30),
+          new THREE.Vector3(wx, 57, 62),
+          new THREE.Vector3(wx + dir * 4.5, 57, 67),
+          new THREE.Vector3(wx + dir * 4.5, 57, 100),
+          new THREE.Vector3(wx, 57, 105),
+          new THREE.Vector3(wx, 57, 139)
+        ];
+        const wire = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wp, false, "chordal"), 60, 0.9, 6, false),
+          matBlackPipe
+        );
+        coolerGroup.add(wire);
+      });
+
+      scene.add(coolerGroup);
+      registerPart(
+        coolerGroup,
+        "cpu_cooler",
+        "Noctua NH-D12L chromax.black + i7-9700K",
+        "CPU & Cooler",
+        [
+          ["Processor", "Intel Core i7-9700K (8C/8T)"],
+          ["Cooler", "Asymmetric dual tower, 5 heatpipes"],
+          ["Size", "125 × 112 × 145 mm"],
+          ["Fan", "NF-A12x25, 120 mm, black"],
+          ["Finish", "chromax.black"]
+        ],
+        [0, 0, 145]
+      );
+
+      // ---------------------------------------------------------
+      // 4. RAM: 4 x Corsair Vengeance RGB Pro DDR4 (8 GB each)
+      // ---------------------------------------------------------
+      const RAM_L = 133.35;
+
+      function makeRamSideTex() {
+        const S = 1024 / RAM_L;
+        return canvasTex(1024, 392, (ctx, w, h) => {
+          const X = (x) => x * S;
+          const Y = (y) => h - y * S;
+          ctx.fillStyle = "#15161a";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#0f1013";
+          ctx.beginPath();
+          ctx.moveTo(X(10), Y(34));
+          ctx.lineTo(X(34), Y(13));
+          ctx.lineTo(X(100), Y(13));
+          ctx.lineTo(X(124), Y(34));
+          ctx.lineTo(X(124), Y(8));
+          ctx.lineTo(X(10), Y(8));
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.12)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(X(10), Y(34));
+          ctx.lineTo(X(34), Y(13));
+          ctx.lineTo(X(100), Y(13));
+          ctx.lineTo(X(124), Y(34));
+          ctx.stroke();
+          // badge
+          ctx.fillStyle = "#040405";
+          ctx.beginPath();
+          ctx.moveTo(X(34), Y(24));
+          ctx.lineTo(X(100), Y(24));
+          ctx.lineTo(X(98), Y(33));
+          ctx.lineTo(X(36), Y(33));
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#e8eaee";
+          ctx.font = `italic 800 ${4.4 * S}px Arial, sans-serif`;
+          ctx.textBaseline = "middle";
+          ctx.fillText("VENGEANCE", X(39), Y(28.6));
+          ctx.strokeStyle = "#ff9a3c";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(X(74), Y(32), 11 * S, 6 * S);
+          ctx.font = `700 ${3.2 * S}px Arial, sans-serif`;
+          ctx.fillStyle = "#e8eaee";
+          ctx.fillText("RGB", X(75), Y(29));
+          ctx.font = `300 ${4.8 * S}px Arial, sans-serif`;
+          ctx.fillText("PRO", X(88), Y(28.6));
+          // logo
+          drawCorsairSail(ctx, X(70), Y(43.6), 0.62, "#cfd2d8");
+          ctx.fillStyle = "#cfd2d8";
+          ctx.font = `600 ${3 * S}px Arial, sans-serif`;
+          ctx.fillText("CORSAIR", X(74), Y(43.4));
+        });
+      }
+
+      function makeRamEmissiveTex() {
+        const S = 1024 / RAM_L;
+        return canvasTex(1024, 392, (ctx, w, h) => {
+          const X = (x) => x * S;
+          const Y = (y) => h - y * S;
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, w, h);
+          const dia = (x, y, col) => {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(X(x), Y(y + 1.9));
+            ctx.lineTo(X(x + 1.4), Y(y));
+            ctx.lineTo(X(x), Y(y - 1.9));
+            ctx.lineTo(X(x - 1.4), Y(y));
+            ctx.closePath();
+            ctx.fill();
+          };
+          ["#ff3ec8", "#c13cff", "#8e5bff", "#ff6aa8"].forEach((c, i) => {
+            dia(12 + i * 5.5, 38, c);
+            if (i < 3) dia(15 + i * 5.5, 33.5, c);
+          });
+          ["#f4ff4a", "#ffc23c", "#ff9a3c", "#ff6a4a", "#ff4d4d"].forEach((c, i) => {
+            dia(103 + i * 5.2, 38, c);
+            if (i < 4) dia(105.6 + i * 5.2, 33.5, c);
+          });
+        });
+      }
+
+      const ramSideMat = new THREE.MeshStandardMaterial({
+        map: makeRamSideTex(),
+        emissiveMap: makeRamEmissiveTex(),
+        emissive: 0xffffff,
+        emissiveIntensity: 0.9,
+        roughness: 0.5,
+        metalness: 0.35
+      });
+      ramSideMat.map.repeat.set(1 / RAM_L, 1 / 51);
+      ramSideMat.emissiveMap.repeat.set(1 / RAM_L, 1 / 51);
+      const ramWallMat = new THREE.MeshStandardMaterial({ color: 0x0f1013, roughness: 0.55, metalness: 0.4 });
+      const ramPcbMat = new THREE.MeshStandardMaterial({ color: 0x0e1a14, roughness: 0.55, metalness: 0.15 });
+
+      function buildRamStick(idx) {
+        const g = new THREE.Group();
+        const L = RAM_L;
+        const sh = new THREE.Shape();
+        sh.moveTo(7, 6.5);
+        sh.lineTo(L - 2, 6.5);
+        sh.lineTo(L, 9);
+        sh.lineTo(L, 43);
+        sh.lineTo(L - 5, 47);
+        sh.lineTo(95, 47);
+        sh.lineTo(89, 42.8);
+        sh.lineTo(47, 42.8);
+        sh.lineTo(41, 47);
+        sh.lineTo(5, 47);
+        sh.lineTo(0, 42);
+        sh.lineTo(0, 21);
+        sh.lineTo(7, 8);
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 7.4, bevelEnabled: false });
+        geo.translate(-L / 2, 0, -3.7);
+        geo.applyMatrix4(PERM);
+        const spreader = new THREE.Mesh(geo, [ramSideMat, ramWallMat]);
+        spreader.castShadow = true;
+        spreader.receiveShadow = true;
+        g.add(spreader);
+
+        // lit diffuser along the stepped top edge
+        const T = [[5, 51], [41, 51], [47, 46.8], [89, 46.8], [95, 51], [L - 5, 51]];
+        const bs = new THREE.Shape();
+        bs.moveTo(T[0][0], T[0][1] + 0.3);
+        for (let i = 1; i < T.length; i++) bs.lineTo(T[i][0], T[i][1] + 0.3);
+        for (let i = T.length - 1; i >= 0; i--) bs.lineTo(T[i][0], T[i][1] - 4.2);
+        bs.closePath();
+        const bgeo = new THREE.ExtrudeGeometry(bs, { depth: 6.6, bevelEnabled: false });
+        bgeo.translate(-L / 2, 0, -3.3);
+        bgeo.applyMatrix4(PERM);
+        const tex = rainbowBase.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(1 / L, 1 / 60);
+        tex.offset.x = idx * 0.13;
+        const barMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+        const bar = new THREE.Mesh(bgeo, barMat);
+        g.add(bar);
+        rgbState.bars.push({ tex, mat: barMat, phase: idx * 0.13 });
+
+        // PCB below the spreader + gold fingers with key notch
+        addBox(g, 1.27, L, 31.25, 0, 0, 15.6, ramPcbMat, false);
+        addBox(g, 1.3, 71, 3.2, 0, -L / 2 + 35.5, 1.6, matGold, false);
+        addBox(g, 1.3, 60.7, 3.2, 0, -L / 2 + 72.6 + 30.35, 1.6, matGold, false);
+        return g;
+      }
+
+      const ramGroup = new THREE.Group();
+      ramGroup.position.set(BX + 61 + 12.6, BY + 46.5, BZ + 6.7);
+      for (let i = 0; i < 4; i++) {
+        const stick = buildRamStick(i);
+        stick.position.x = (i - 1.5) * 8.4;
+        ramGroup.add(stick);
+      }
+      scene.add(ramGroup);
+      registerPart(
+        ramGroup,
+        "ram",
+        "Corsair Vengeance RGB Pro DDR4 (×4)",
+        "Memory",
+        [
+          ["Modules", "4 × 8 GB DDR4 (32 GB)"],
+          ["Heatspreaders", "Black aluminum, stepped top"],
+          ["Lighting", "RGB light bar + side LEDs"],
+          ["Height", "51 mm"]
+        ],
+        [0, 0, 95]
+      );
+
+      // ---------------------------------------------------------
+      // 5. GPU: ASUS ROG Strix RTX 2080 OC (299 x 132 x 52 mm)
+      // Flat, plugged into the x16 slot, fans facing down (-Y)
+      // Card-local axes: X rear -> front (bracket at 0), Y thickness (PCB at 0), Z slot edge -> top edge
+      // ---------------------------------------------------------
+      const GX = -198, GY = 112, GZ = -61.5;
+      const gpuPivot = new THREE.Group();
+      gpuPivot.position.set(GX + 149.5, GY - 24, GZ + 66);
+      const gpu = new THREE.Group();
+      gpu.position.set(-149.5, 24, -66);
+      gpuPivot.add(gpu);
+
+      const matShroud = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.6, metalness: 0.25 });
+      const matPcbBlack = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.6, metalness: 0.12 });
+
+      const shroudOutline = [[2, 2], [0, 8], [0, 126], [6, 132], [192, 132], [208, 116], [294, 116], [299, 111], [299, 8], [293, 2]];
+      const FAN_X = [51, 150, 248], FAN_Z = 64, HOLE_R = 46;
+      const shroudBody = extrudePoly(shroudOutline, 35, matShroud, 1.6);
+      shroudBody.rotation.x = Math.PI / 2;
+      shroudBody.position.y = -1.0;
+      addEdges(shroudBody, 35);
+      gpu.add(shroudBody);
+      const shroud = extrudeHoles(shroudOutline, FAN_X.map((fx) => [fx, FAN_Z, HOLE_R]), 12, matShroud, 2.2);
+      shroud.rotation.x = Math.PI / 2;
+      shroud.position.y = -36;
+      addEdges(shroud, 35);
+      gpu.add(shroud);
+
+      // PCB + fingers + backplate
+      addBox(gpu, 285, 1.6, 117.5, 148.5, 0, 52.25, matPcbBlack, false);
+      addBox(gpu, 11.6, 1.7, 6, 17.8, 0, -3.5, matGold, false);
+      addBox(gpu, 75.4, 1.7, 6, 63.3, 0, -3.5, matGold, false);
+
+      function makeBackplateTex() {
+        return canvasTex(1128, 468, (ctx, w, h) => {
+          ctx.fillStyle = "#26282d";
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = "rgba(255,255,255,0.07)";
+          ctx.lineWidth = 1;
+          for (let y = 0; y < h; y += 4) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#15161a";
+          ctx.beginPath();
+          ctx.moveTo(40, 40); ctx.lineTo(520, 40); ctx.lineTo(600, 120); ctx.lineTo(1080, 120);
+          ctx.lineTo(1080, 430); ctx.lineTo(40, 430); ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "rgba(220,224,230,0.35)";
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          // angular vent slots
+          ctx.fillStyle = "#050506";
+          for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.moveTo(660 + i * 70, 170);
+            ctx.lineTo(700 + i * 70, 170);
+            ctx.lineTo(660 + i * 70, 400);
+            ctx.lineTo(620 + i * 70, 400);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.fillStyle = "#cfd2d8";
+          ctx.font = "italic 800 92px Arial, sans-serif";
+          ctx.fillText("STRIX", 110, 270);
+          ctx.font = "600 30px Arial, sans-serif";
+          ctx.fillStyle = "#8e929b";
+          ctx.fillText("REPUBLIC OF GAMERS", 112, 322);
+          // ROG emblem
+          ctx.fillStyle = "#cfd2d8";
+          ctx.beginPath();
+          ctx.moveTo(330, 130); ctx.lineTo(470, 90); ctx.lineTo(500, 140); ctx.lineTo(380, 175); ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#0e0f11";
+          ctx.beginPath();
+          ctx.moveTo(380, 130); ctx.lineTo(440, 112); ctx.lineTo(410, 150); ctx.closePath();
+          ctx.fill();
+        });
+      }
+      const backplateMat = new THREE.MeshStandardMaterial({ map: makeBackplateTex(), roughness: 0.48, metalness: 0.6 });
+      const backplate = new THREE.Mesh(new THREE.PlaneGeometry(282, 117), backplateMat);
+      backplate.rotation.x = -Math.PI / 2;
+      backplate.position.set(149, 1.9, 52);
+      backplate.receiveShadow = true;
+      gpu.add(backplate);
+      addBox(gpu, 282, 1.2, 117, 149, 1.25, 52, matArmor, true);
+
+      // heatsink fins visible on the ledge between PCB and the top-edge wall
+      const finLedgeTex = canvasTex(1024, 128, (ctx, w, h) => {
+        ctx.fillStyle = "#08090a";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#3a3d43";
+        for (let x = 0; x < w; x += 8) ctx.fillRect(x, 0, 3, h);
+      });
+      const finLedge = new THREE.Mesh(new THREE.PlaneGeometry(170, 19), new THREE.MeshStandardMaterial({ map: finLedgeTex, roughness: 0.5, metalness: 0.7 }));
+      finLedge.rotation.x = -Math.PI / 2;
+      finLedge.position.set(105, -0.55, 121.5);
+      gpu.add(finLedge);
+
+      // top-edge wall with GEFORCE RTX + red accents
+      const wallTex = canvasTex(1472, 392, (ctx, w, h) => {
+        const S = 8;
+        ctx.fillStyle = "#1a1b1f";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#101113";
+        ctx.fillRect(0, 0, w, 15 * S);
+        ctx.fillStyle = "#25272c";
+        ctx.beginPath();
+        ctx.moveTo(0, 15 * S); ctx.lineTo(w, 15 * S); ctx.lineTo(w - 40, h); ctx.lineTo(60, h); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f3f4f6";
+        ctx.font = `italic 800 ${9 * S}px Arial, sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.fillText("GEFORCE RTX", 8 * S, 7.5 * S);
+        ctx.fillStyle = "#4a4d55";
+        ctx.font = `italic 800 ${4 * S}px Arial, sans-serif`;
+        ctx.fillText("STRIX", 100 * S, 7.5 * S);
+      });
+      const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(184, 46), new THREE.MeshStandardMaterial({
+        map: wallTex, roughness: 0.55, metalness: 0.3, emissive: 0x000000, emissiveIntensity: 0
+      }));
+      wallMesh.position.set(100, -24, 133.7);
+      gpu.add(wallMesh);
+
+      // 2 x 8-pin power sockets in the notch
+      [232, 256].forEach((px) => {
+        addBox(gpu, 21, 12, 14, px, -7, 117, matMattePlastic, true);
+        addBox(gpu, 18, 1.4, 11, px, -1.2, 117, matSlotBlack, false);
+      });
+
+      // underside: fans + painted shroud face
+      function paintUnderside(emissive) {
+        const S = 4;
+        const X = (x) => x * S;
+        const Zc = (z) => (132 - z) * S;
+        return canvasTex(1196, 528, (ctx, w, h) => {
+          const outline = () => {
+            ctx.beginPath();
+            shroudOutline.forEach(([x, z], i) => (i ? ctx.lineTo(X(x), Zc(z)) : ctx.moveTo(X(x), Zc(z))));
+            ctx.closePath();
+          };
+          if (emissive) {
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = "#ff2230";
+            [
+              [[24, 108], [66, 119], [70, 116], [28, 105]],
+              [[116, 120], [176, 128], [180, 125], [120, 117]],
+              [[190, 116], [224, 109], [224, 105], [188, 112]],
+              [[20, 28], [62, 18], [66, 21], [24, 31]],
+              [[108, 14], [170, 22], [168, 26], [106, 18]],
+              [[230, 26], [286, 34], [284, 38], [228, 30]],
+              [[80, 100], [96, 82], [99, 84], [83, 103]],
+              [[200, 98], [216, 80], [219, 82], [203, 101]]
+            ].forEach((poly) => {
+              ctx.beginPath();
+              poly.forEach(([x, z], i) => (i ? ctx.lineTo(X(x), Zc(z)) : ctx.moveTo(X(x), Zc(z))));
+              ctx.closePath();
+              ctx.fill();
+            });
+            return;
+          }
+          ctx.clearRect(0, 0, w, h);
+          ctx.save();
+          outline();
+          ctx.clip();
+          ctx.fillStyle = "#1c1d21";
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#26282d";
+          [[0, 132, 60, 132, 20, 90, 0, 100], [100, 132, 190, 132, 208, 116, 120, 110], [200, 20, 299, 20, 299, 70, 230, 60]].forEach((p) => {
+            ctx.beginPath();
+            ctx.moveTo(X(p[0]), Zc(p[1]));
+            for (let i = 2; i < p.length; i += 2) ctx.lineTo(X(p[i]), Zc(p[i + 1]));
+            ctx.closePath();
+            ctx.fill();
+          });
+          ctx.restore();
+          ctx.globalCompositeOperation = "destination-out";
+          [51, 150, 248].forEach((cx) => {
+            ctx.beginPath();
+            ctx.arc(X(cx), Zc(64), 46.2 * S, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.globalCompositeOperation = "source-over";
+        });
+      }
+      const undersideMat = new THREE.MeshStandardMaterial({
+        map: paintUnderside(false),
+        emissiveMap: paintUnderside(true),
+        emissive: 0xffffff,
+        emissiveIntensity: 0.9,
+        roughness: 0.55,
+        metalness: 0.3,
+        transparent: true,
+        alphaTest: 0.05
+      });
+      const underside = new THREE.Mesh(new THREE.PlaneGeometry(299, 132), undersideMat);
+      underside.rotation.x = Math.PI / 2;
+      underside.position.set(149.5, -50.45, 66);
+      gpu.add(underside);
+
+      const wellFinTex = canvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#050506";
+        ctx.fillRect(0, 0, w, h);
+        for (let x = 0; x < w; x += 5) {
+          ctx.fillStyle = x % 10 ? "#2f3237" : "#4a4e56";
+          ctx.fillRect(x, 0, 2, h);
+        }
+      });
+      [51, 150, 248].forEach((fx, idx) => {
+        const gf = buildFan({
+          diameter: 92,
+          thickness: 6,
+          bladeCount: 11,
+          bladeColor: 0x131418,
+          frameColor: 0x0b0c0e,
+          hubTex: idx === 1 ? rogHubTexMid : rogHubTexSide,
+          spinDir: -1,
+          noFrame: true
+        });
+        gf.rotation.x = Math.PI / 2;
+        gf.position.set(fx, -45.5, 64);
+        const tipRing = new THREE.Mesh(new THREE.TorusGeometry(43.4, 1.1, 6, 48), new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.5, metalness: 0.3 }));
+        gf.add(tipRing);
+        const finDisc = new THREE.Mesh(new THREE.CircleGeometry(46, 48), new THREE.MeshStandardMaterial({ map: wellFinTex, roughness: 0.5, metalness: 0.7 }));
+        finDisc.rotation.x = Math.PI / 2;
+        finDisc.position.set(fx, -34.8, 64);
+        gpu.add(finDisc);
+        gpu.add(gf);
+      });
+
+      // ---- v4.1: GPU sculpting (de-boxing) ----
+      const matPlate = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.42, metalness: 0.65 });
+      const matPlateDark = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.6, metalness: 0.4 });
+      function plateXY(pts, depth, mat, x, y, z, bevel) {
+        const m = extrudePoly(pts, depth, mat, bevel || 0.5);
+        m.position.set(x, y, z);
+        addEdges(m, 25);
+        gpu.add(m);
+        return m;
+      }
+      // angular armor plates stepping out of the +Z wall
+      plateXY([[8, -47], [8, -19], [96, -19], [122, -33], [122, -47]], 5, matPlate, 0, 0, 132.5, 0.8);
+      plateXY([[14, -44], [14, -23], [90, -23], [112, -34], [112, -44]], 3, matArmorHi, 0, 0, 137, 0.6);
+      plateXY([[130, -47], [130, -26], [186, -26], [190, -47]], 5, matPlate, 0, 0, 132.5, 0.8);
+      plateXY([[136, -44], [136, -30], [182, -30], [185, -44]], 3, matPlateDark, 0, 0, 137, 0.6);
+      // red accent wedges raised on the plates
+      [[[22, -27], [82, -27], [90, -31], [28, -31]], [[140, -36], [178, -36], [180, -40], [143, -40]]].forEach((poly) => {
+        plateXY(poly, 1.2, matRedPaint, 0, 0, 140.2, 0.2);
+      });
+      // vent slots in the lower plate
+      for (let i = 0; i < 7; i++) {
+        const v = addBox(gpu, 3, 20, 2, 36 + i * 11, -35, 140.4, matPlateDark, false);
+        v.rotation.z = 0.5;
+      }
+      // fin stack visible through the open rear end (+X)
+      const endFinTex = canvasTex(256, 128, (ctx, w, h) => {
+        ctx.fillStyle = "#050506";
+        ctx.fillRect(0, 0, w, h);
+        for (let x = 0; x < w; x += 6) {
+          ctx.fillStyle = "#4a4d55";
+          ctx.fillRect(x, 0, 2.2, h);
+        }
+        ctx.fillStyle = "#6b6f78";
+        for (let y = 20; y < h; y += 36) ctx.fillRect(0, y, w, 3);
+      });
+      const endFins = new THREE.Mesh(new THREE.PlaneGeometry(104, 40), new THREE.MeshStandardMaterial({ map: endFinTex, roughness: 0.45, metalness: 0.75 }));
+      endFins.rotation.y = Math.PI / 2;
+      endFins.position.set(299.6, -24, 62);
+      gpu.add(endFins);
+      const endFrame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 46, 112), matArmor);
+      endFrame.position.set(298.4, -24, 62);
+      gpu.add(endFrame);
+      // recessed fan wells: rim + dark floor
+      [51, 150, 248].forEach((fx) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(46.8, 1.6, 8, 48), matPlate);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(fx, -50.2, 64);
+        gpu.add(rim);
+      });
+      // raised backplate layers + angular vents (visible from above)
+      // I/O bracket: 2 x HDMI, 2 x DP, 1 x USB-C
+      const bracketTex = canvasTex(480, 248, (ctx, w, h) => {
+        ctx.fillStyle = "#14151a";
+        ctx.fillRect(0, 0, w, h);
+        const port = (x, wd, kind) => {
+          ctx.fillStyle = "#2b2d33";
+          ctx.fillRect(x, 60, wd, 62);
+          ctx.fillStyle = "#030304";
+          ctx.beginPath();
+          if (kind === "dp") {
+            ctx.moveTo(x + 8, 68); ctx.lineTo(x + wd - 8, 68); ctx.lineTo(x + wd - 8, 106); ctx.lineTo(x + 20, 106); ctx.lineTo(x + 8, 96);
+          } else if (kind === "usbc") {
+            ctx.rect(x + 8, 78, wd - 16, 26);
+          } else {
+            ctx.moveTo(x + 8, 68); ctx.lineTo(x + wd - 8, 68); ctx.lineTo(x + wd - 8, 90); ctx.lineTo(x + wd - 20, 106); ctx.lineTo(x + 20, 106); ctx.lineTo(x + 8, 90);
+          }
+          ctx.closePath();
+          ctx.fill();
+        };
+        port(44, 72, "dp");
+        port(122, 72, "dp");
+        port(200, 72, "hdmi");
+        port(278, 72, "hdmi");
+        port(360, 52, "usbc");
+        ctx.fillStyle = "#050506";
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 20; c++) {
+            ctx.beginPath();
+            ctx.arc(30 + c * 22 + (r % 2) * 11, 150 + r * 22, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 62, 120), matDarkSteel);
+      bracket.position.set(0.7, -23, 56);
+      bracket.castShadow = true;
+      gpu.add(bracket);
+      const bracketFace = new THREE.Mesh(new THREE.PlaneGeometry(120, 62), new THREE.MeshStandardMaterial({ map: bracketTex, roughness: 0.5, metalness: 0.55 }));
+      bracketFace.rotation.y = -Math.PI / 2;
+      bracketFace.position.set(-0.05, -23, 56);
+      gpu.add(bracketFace);
+
+      scene.add(gpuPivot);
+      registerPart(
+        gpuPivot,
+        "gpu",
+        "ASUS ROG Strix RTX 2080 OC",
+        "Graphics Card",
+        [
+          ["Mount", "Flat, direct in PCIe x16"],
+          ["Size", "299 × 132 × 52 mm (2.7 slot)"],
+          ["Fans", "3 axial, facing down"],
+          ["Power", "2 × 8-pin PCIe"],
+          ["Outputs", "2 × HDMI, 2 × DP, USB-C"]
+        ],
+        [0, 0, 165],
+        { rotX: -Math.PI / 2 }
+      );
+
+      // ---------------------------------------------------------
+      // 6. PSU: Corsair SF750 SFX (125 x 100 x 63.5 mm), fan facing the open side (+Z)
+      // ---------------------------------------------------------
+      const psuGroup = new THREE.Group();
+      psuGroup.position.set(128.5, 198, -40);
+      const matPsuBody = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.6, metalness: 0.3 });
+
+      const fanFaceTex = canvasTex(500, 400, (ctx, w, h) => {
+        ctx.fillStyle = "#0c0d10";
+        ctx.fillRect(0, 0, w, h);
+        const tri = (x, y, s, up) => {
+          ctx.beginPath();
+          if (up) { ctx.moveTo(x, y + s); ctx.lineTo(x + s, y + s); ctx.lineTo(x + s * 0.5, y); }
+          else { ctx.moveTo(x, y); ctx.lineTo(x + s, y); ctx.lineTo(x + s * 0.5, y + s); }
+          ctx.closePath();
+          ctx.fill();
+        };
+        ctx.fillStyle = "#040405";
+        for (let i = 0; i < 15; i++) {
+          [8, h - 30].forEach((y, k) => tri(22 + i * 30, y, 22, (i + k) % 2 === 0));
+        }
+        const cx = w / 2, cy = h / 2, R = 168;
+        ctx.fillStyle = "#030304";
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#14161a";
+        for (let i = 0; i < 7; i++) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate((i / 7) * Math.PI * 2);
+          ctx.beginPath();
+          ctx.ellipse(84, 0, 60, 24, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.strokeStyle = "#262930";
+        ctx.lineWidth = 6;
+        const step = 46;
+        for (let k = -10; k <= 10; k++) {
+          ctx.beginPath();
+          ctx.moveTo(cx - R * 1.2, cy + k * step * 0.866);
+          ctx.lineTo(cx + R * 1.2, cy + k * step * 0.866);
+          ctx.stroke();
+          [Math.PI / 3, -Math.PI / 3].forEach((a) => {
+            ctx.beginPath();
+            const px = cx + k * step, py = cy;
+            ctx.moveTo(px - Math.cos(a) * R * 2, py - Math.sin(a) * R * 2);
+            ctx.lineTo(px + Math.cos(a) * R * 2, py + Math.sin(a) * R * 2);
+            ctx.stroke();
+          });
+        }
+        ctx.restore();
+        ctx.strokeStyle = "#1b1d22";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#16181c";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+        ctx.fill();
+        drawCorsairSail(ctx, cx, cy + 2, 0.9, "#3a3d44");
+        [[34, 34], [w - 34, 34], [34, h - 34], [w - 34, h - 34]].forEach(([x, y]) => {
+          ctx.fillStyle = "#030304";
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+      const labelTex = canvasTex(500, 254, (ctx, w, h) => {
+        ctx.fillStyle = "#0b0c0e";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#1c1e23";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(12, 12, w - 24, h - 24);
+        drawCorsairSail(ctx, 70, 120, 1.6, "#f3f4f6");
+        ctx.fillStyle = "#e5e7eb";
+        ctx.textBaseline = "middle";
+        ctx.font = "600 30px Arial, sans-serif";
+        ctx.fillText("CORSAIR", 112, 54);
+        ctx.font = "700 112px Arial, sans-serif";
+        ctx.fillText("SF750", 112, 138);
+        ctx.font = "600 22px Arial, sans-serif";
+        ctx.fillStyle = "#9ca3af";
+        ctx.fillText("80 PLUS PLATINUM  ·  FULLY MODULAR  ·  SFX", 112, 212);
+      });
+      const acTex = canvasTex(254, 400, (ctx, w, h) => {
+        ctx.fillStyle = "#0b0c0e";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#040405";
+        for (let r = 0; r < 18; r++) {
+          for (let c = 0; c < 6; c++) {
+            const x = 22 + c * 34 + (r % 2) * 17, y = 20 + r * 20;
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = Math.PI / 3 * k + Math.PI / 6;
+              const px = x + Math.cos(a) * 8, py = y + Math.sin(a) * 8;
+              k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = "#1d1f23";
+        ctx.fillRect(40, 250, 90, 110);
+        ctx.fillStyle = "#030304";
+        ctx.fillRect(48, 258, 74, 94);
+        ctx.fillStyle = "#2a2c31";
+        ctx.fillRect(160, 270, 58, 70);
+      });
+      const connTex = canvasTex(254, 400, (ctx, w, h) => {
+        ctx.fillStyle = "#0b0c0e";
+        ctx.fillRect(0, 0, w, h);
+        [[22, 36, 210, 78], [22, 150, 98, 66], [136, 150, 98, 66], [22, 252, 98, 66], [136, 252, 98, 66], [22, 340, 210, 40]].forEach(([x, y, wd, ht]) => {
+          ctx.fillStyle = "#1d1f23";
+          ctx.fillRect(x, y, wd, ht);
+          ctx.fillStyle = "#030304";
+          ctx.fillRect(x + 8, y + 8, wd - 16, ht - 16);
+        });
+      });
+      const mk = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.58, metalness: 0.3 });
+      // [+x, -x, +y, -y, +z, -z]
+      const psuBox = new THREE.Mesh(
+        new THREE.BoxGeometry(125, 100, 63.5),
+        [mk(acTex), mk(connTex), mk(labelTex), matPsuBody, mk(fanFaceTex), matPsuBody]
+      );
+      psuBox.castShadow = true;
+      addEdges(psuBox, 30);
+      psuGroup.add(psuBox);
+      // mounting bracket plates
+      addBox(psuGroup, 4, 112, 80, 64.5, 0, 0, matPowderSteel, false);
+
+      scene.add(psuGroup);
+      registerPart(
+        psuGroup,
+        "psu",
+        "Corsair SF750",
+        "SFX Power Supply",
+        [
+          ["Size", "125 × 100 × 63.5 mm"],
+          ["Wattage", "750 W, 80+ Platinum"],
+          ["Fan", "92 mm, triangular grille"],
+          ["Cables", "Fully modular"]
+        ],
+        [100, 60, 0]
+      );
+
+      // Cables
+      const cablesGroup = new THREE.Group();
+      scene.add(cablesGroup);
+      function addCable(pts, radius) {
+        const m = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])), false, "centripetal"), 80, radius, 8, false),
+          matCableBlack
+        );
+        m.castShadow = true;
+        cablesGroup.add(m);
+      }
+      const GPW = [GX + 232, GX + 256];
+      const gpuTopZ = GZ + 117;
+      GPW.forEach((gx, i) => {
+        addBox(cablesGroup, 20, 14, 22, gx, GY - 4, gpuTopZ + 6, matCableBlack, false);
+        addCable([[66, 176 + i * 14, -30 + i * 8], [52 + i * 3, 150, -4], [gx + 14, 126, 30], [gx, GY - 4, gpuTopZ + 6]], 3.6);
+      });
+      // 24-pin
+      addBox(cablesGroup, 16, 52, 24, BX + 112, BY + 75.5, -52, matCableBlack, false);
+      addCable([[BX + 112, BY + 75.5, -44], [BX + 124, BY + 80, -40], [66, 214, -40]], 5.5);
+      // EPS 8-pin over the top
+      addBox(cablesGroup, 26, 13, 22, BX - 62, BY + 117, -52, matCableBlack, false);
+      addCable([[BX - 62, BY + 117, -44], [BX - 62, 276, -56], [-60, 279, -60], [30, 272, -56], [66, 236, -46]], 3.8);
+
+      // ---------------------------------------------------------
+      // 7. CASE FANS: 3 x Corsair LL120 RGB (bottom intake), 2 x slim 120 (top)
+      // ---------------------------------------------------------
+      const topFansGroup = new THREE.Group();
+      [-110, 10].forEach((fx) => {
+        const tf = buildFan({
+          diameter: 120,
+          thickness: 15,
+          bladeCount: 9,
+          bladeColor: 0x131418,
+          frameColor: 0x0d0e11,
+          spinDir: 1
+        });
+        tf.rotation.x = Math.PI / 2;
+        tf.position.set(fx, H - 14, 0);
+        topFansGroup.add(tf);
+      });
+      scene.add(topFansGroup);
+      registerPart(
+        topFansGroup,
+        "fans_top",
+        "2 × 120 mm Slim Exhaust Fans",
+        "Case Fans (Top)",
+        [
+          ["Quantity", "2 fans (pre-installed)"],
+          ["Size", "120 × 120 × 15 mm slim"],
+          ["Direction", "Exhaust upward (+Y)"],
+          ["Finish", "Matte black"]
+        ],
+        [0, 120, 0]
+      );
+
+      function buildLL120(idx) {
+        const g = buildFan({
+          diameter: 120,
+          thickness: 25,
+          bladeCount: 9,
+          bladeColor: 0xe9ebf0,
+          frameColor: 0x0c0d10,
+          hubTex: corsairHubTex,
+          hubSideColor: 0x0c0d10,
+          spinDir: 1
+        });
+        const mkRing = (ri, ro, zz) => {
+          const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide });
+          const m = new THREE.Mesh(new THREE.RingGeometry(ri, ro, 64), mat);
+          m.position.z = zz;
+          g.add(m);
+          rgbState.rings.push({ mat, phase: idx * 0.12, k: ro > 30 ? 0 : 0.25 });
+        };
+        mkRing(53.5, 58, 12.55);
+        mkRing(53.5, 58, -12.55);
+        mkRing(15, 19.5, 9.6);
+        mkRing(15, 19.5, -9.6);
+        if (g.userData.bladeMat) rgbState.blades.push({ mat: g.userData.bladeMat, phase: idx * 0.12 });
+        return g;
+      }
+
+      const bottomFansGroup = new THREE.Group();
+      [-120, 0, 120].forEach((fx, idx) => {
+        const bf = buildLL120(idx);
+        bf.rotation.x = Math.PI / 2;
+        bf.position.set(fx, 15.5, 0);
+        bottomFansGroup.add(bf);
+      });
+      scene.add(bottomFansGroup);
+      registerPart(
+        bottomFansGroup,
+        "fans_bottom",
+        "3 × Corsair LL120 RGB Intake Fans",
+        "Case Fans (Bottom)",
+        [
+          ["Quantity", "3 fans"],
+          ["Size", "120 × 120 × 25 mm"],
+          ["Blades", "Translucent white, 9 blades"],
+          ["Lighting", "Dual RGB light loops"],
+          ["Direction", "Intake upward into the GPU"]
+        ],
+        [0, -95, 0]
+      );
+
+      // ---------------------------------------------------------
+      // AIRFLOW ARROWS (Toggleable)
+      // ---------------------------------------------------------
+      const airflowGroup = new THREE.Group();
+      airflowGroup.visible = false;
+      const animatedArrows = [];
+
+      function addFlowArrow(points, colorHex) {
+        const curve = new THREE.CatmullRomCurve3(points);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 1.7, 8, false),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 })
+        );
+        airflowGroup.add(tube);
+
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(5.2, 13.5, 10),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 })
+        );
+        airflowGroup.add(cone);
+        animatedArrows.push({ curve, cone, t: Math.random() });
+      }
+
+      [-120, 0, 120].forEach((x) => {
+        addFlowArrow(
+          [new THREE.Vector3(x, -18, 8), new THREE.Vector3(x, 30, 8), new THREE.Vector3(x, 60, 10)],
+          0x60a5fa
+        );
+      });
+      [-110, 10].forEach((x) => {
+        addFlowArrow(
+          [new THREE.Vector3(x, 232, 0), new THREE.Vector3(x, 290, 0), new THREE.Vector3(x, 345, 0)],
+          0xf59e0b
+        );
+      });
+      addFlowArrow(
+        [new THREE.Vector3(-30, 190, 20), new THREE.Vector3(-135, 190, 20), new THREE.Vector3(-262, 190, 20)],
+        0xf59e0b
+      );
+      scene.add(airflowGroup);
+
+      // ---------------------------------------------------------
+      // RAYCASTING: HOVER TOOLTIP & CLICK SELECTION
+      // ---------------------------------------------------------
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const tooltip = document.getElementById("tooltip");
+      const specPanel = document.getElementById("specPanel");
+      const specTag = document.getElementById("specTag");
+      const specName = document.getElementById("specName");
+      const specList = document.getElementById("specList");
+
+      let selectedPart = null;
+      let pointerDownPos = { x: 0, y: 0 };
+
+      function getHitPart(clientX, clientY) {
+        pointer.x = (clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const meshes = [];
+        interactiveParts.forEach((p) => p.traverse((c) => { if (c.isMesh) meshes.push(c); }));
+
+        const hits = raycaster.intersectObjects(meshes, false);
+        for (const h of hits) {
+          if (h.object.userData.partRoot) return h.object.userData.partRoot;
+        }
+        return null;
+      }
+
+      function setPartHighlight(part, active) {
+        if (!part) return;
+        part.traverse((c) => {
+          if (c.isMesh && c.material && c.material.emissive && c.userData.baseEmissive) {
+            if (active) {
+              c.material.emissive.copy(c.userData.baseEmissive).add(new THREE.Color(0x23252a));
+            } else {
+              c.material.emissive.copy(c.userData.baseEmissive);
+            }
+          }
+        });
+      }
+
+      function showSpecs(part, silent) {
+        if (EMBED && !silent) parent.postMessage({ axiom: "select", id: part ? part.userData.id : null }, "*");
+        if (selectedPart && selectedPart !== part) setPartHighlight(selectedPart, false);
+        selectedPart = part;
+        if (!part) {
+          specPanel.classList.remove("visible");
+          return;
+        }
+        setPartHighlight(part, true);
+        specTag.textContent = part.userData.category;
+        specName.textContent = part.userData.name;
+        specList.innerHTML = part.userData.specs
+          .map(([k, v]) => `<div class="spec-row"><span class="spec-key">${k}</span><span class="spec-val">${v}</span></div>`)
+          .join("");
+        specPanel.classList.add("visible");
+      }
+
+      document.getElementById("specClose").addEventListener("click", () => showSpecs(null));
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener("pointermove", (e) => {
+        if (controls.dragging) {
+          tooltip.style.display = "none";
+          return;
+        }
+        const hit = getHitPart(e.clientX, e.clientY);
+        if (hit) {
+          tooltip.textContent = hit.userData.name;
+          tooltip.style.left = `${e.clientX}px`;
+          tooltip.style.top = `${e.clientY}px`;
+          tooltip.style.display = "block";
+        } else {
+          tooltip.style.display = "none";
+        }
+      });
+
+      renderer.domElement.addEventListener("pointerup", (e) => {
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 5) {
+          showSpecs(getHitPart(e.clientX, e.clientY));
+        }
+      });
+
+      // ---------------------------------------------------------
+      // UI BUTTONS & CAMERA PRESETS
+      // ---------------------------------------------------------
+      let explodeTarget = 0;
+      let explodeCurrent = 0;
+      let meshTransparent = false;
+
+      const btnMesh = document.getElementById("btnMesh");
+      btnMesh.addEventListener("click", () => {
+        meshTransparent = !meshTransparent;
+        btnMesh.classList.toggle("active", meshTransparent);
+        meshMaterials.forEach((m) => {
+          m.opacity = meshTransparent ? 0.16 : 0.97;
+          m.depthWrite = !meshTransparent;
+        });
+      });
+
+      const btnAirflow = document.getElementById("btnAirflow");
+      btnAirflow.addEventListener("click", () => {
+        airflowGroup.visible = !airflowGroup.visible;
+        btnAirflow.classList.toggle("active", airflowGroup.visible);
+      });
+
+      const btnRgb = document.getElementById("btnRgb");
+      btnRgb.addEventListener("click", () => {
+        rgbState.on = !rgbState.on;
+        btnRgb.classList.toggle("active", rgbState.on);
+        if (!rgbState.on) {
+          rgbState.bars.forEach((b) => b.mat.color.setHex(0x222226));
+          rgbState.rings.forEach((r) => r.mat.color.setHex(0x1a1a1d));
+        }
+      });
+
+      const btnExplode = document.getElementById("btnExplode");
+      const btnAssemble = document.getElementById("btnAssemble");
+      btnExplode.addEventListener("click", () => {
+        explodeTarget = 1;
+        btnExplode.classList.add("active");
+        btnAssemble.classList.remove("active");
+      });
+      btnAssemble.addEventListener("click", () => {
+        explodeTarget = 0;
+        btnAssemble.classList.add("active");
+        btnExplode.classList.remove("active");
+      });
+
+      const presets = {
+        front: [720, Math.PI * 0.43, Math.PI * 0.48, new THREE.Vector3(0, 140, 0)],
+        side: [680, Math.PI * 0.41, 0.12, new THREE.Vector3(0, 140, 0)],
+        top: [700, 0.22, 0.08, new THREE.Vector3(0, 140, 0)],
+        rear: [700, Math.PI * 0.42, -Math.PI * 0.48, new THREE.Vector3(0, 140, 0)],
+        cpu: [330, Math.PI * 0.36, 0.5, new THREE.Vector3(-70, 190, 0)],
+        gpu: [300, Math.PI * 0.49, 0.3, new THREE.Vector3(-30, 80, 40)]
+      };
+
+      document.querySelectorAll("button[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = presets[btn.dataset.preset];
+          if (p) {
+            setPresetCamera(p[0], p[1], p[2], p[3]);
+            if ((btn.dataset.preset === "side" || btn.dataset.preset === "cpu" || btn.dataset.preset === "gpu") && !meshTransparent) {
+              btnMesh.click();
+            }
+          }
+        });
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ---------------------------------------------------------
+      // ANIMATION LOOP
+      // ---------------------------------------------------------
+      let lastTime = performance.now();
+      const tmpVec = new THREE.Vector3();
+      const m2WorldPos = new THREE.Vector3();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) * 0.001, 0.05);
+        lastTime = now;
+
+        if (controls.autoRotate) {
+          controls.targetSpherical.theta += controls.autoRotateSpeed;
+        }
+        const damp = controls.transitioning ? 0.08 : 0.12;
+        controls.spherical.radius += (controls.targetSpherical.radius - controls.spherical.radius) * damp;
+        controls.spherical.phi += (controls.targetSpherical.phi - controls.spherical.phi) * damp;
+        controls.spherical.theta += (controls.targetSpherical.theta - controls.spherical.theta) * damp;
+        controls.target.lerp(controls.targetLookAt, damp);
+        updateCameraInstant();
+
+        if (Math.abs(explodeTarget - explodeCurrent) > 0.0005) {
+          explodeCurrent += (explodeTarget - explodeCurrent) * 0.085;
+          explodableGroups.forEach((item) => {
+            item.group.position.copy(item.basePos).addScaledVector(item.explodeOffset, explodeCurrent);
+            const posAttr = item.guideLine.geometry.attributes.position;
+            posAttr.setXYZ(1, item.group.position.x, item.group.position.y, item.group.position.z);
+            posAttr.needsUpdate = true;
+            item.guideLine.computeLineDistances();
+            item.guideLine.material.opacity = explodeCurrent * 0.55;
+          });
+        }
+
+        spinningFans.forEach((f) => {
+          f.rotor.rotation.z += f.speed;
+        });
+
+        {
+          const tt = now * 0.0002;
+          rgbState.bars.forEach((b) => {
+            b.tex.offset.x = (b.phase + tt) % 1;
+            b.mat.color.setHex(rgbState.on ? 0xffffff : 0x222226);
+          });
+          if (rgbState.on) {
+            rgbState.rings.forEach((r) => r.mat.color.setHSL((tt * 1.3 + r.phase + r.k) % 1, 1, 0.55));
+          }
+        }
+
+        m2Label.getWorldPosition(m2WorldPos);
+        const targetLabelOpacity = camera.position.distanceTo(m2WorldPos) < 460 ? 1 : 0;
+        m2Label.material.opacity += (targetLabelOpacity - m2Label.material.opacity) * 0.12;
+        m2Label.visible = m2Label.material.opacity > 0.02;
+
+        if (airflowGroup.visible) {
+          const tangent = new THREE.Vector3();
+          const up = new THREE.Vector3(0, 1, 0);
+          animatedArrows.forEach((a) => {
+            a.t = (a.t + dt * 0.72) % 1;
+            a.curve.getPointAt(a.t, tmpVec);
+            a.curve.getTangentAt(a.t, tangent);
+            a.cone.position.copy(tmpVec);
+            a.cone.quaternion.setFromUnitVectors(up, tangent.normalize());
+          });
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      if (EMBED) {
+        const MAP = { board: "motherboard", ssd: "motherboard", cpu: "cpu_cooler", cooler: "cpu_cooler", ram: "ram", gpu: "gpu", psu: "psu", fans: "fans_bottom" };
+        window.addEventListener("message", (e) => {
+          const d = e.data || {};
+          if (d.axiom === "explode") document.getElementById(d.v ? "btnExplode" : "btnAssemble").click();
+          else if (d.axiom === "sel") {
+            const part = d.id ? interactiveParts.find((p) => p.userData.id === MAP[d.id]) : null;
+            if (part !== selectedPart) showSpecs(part || null, true);
+          } else if (d.axiom === "reset") {
+            document.querySelector("button[data-preset=side]").click();
+          }
+        });
+        let lastTouch = 0;
+        ["pointerdown", "wheel"].forEach((ev) => renderer.domElement.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+        setInterval(() => { if (!controls.autoRotate && lastTouch && Date.now() - lastTouch > 7000) { controls.autoRotate = true; lastTouch = 0; } }, 1000);
+        parent.postMessage({ axiom: "ready" }, "*");
+      }
+
+      animate(performance.now());
+    })();
+  </script>
+</body>
+</html>
+
