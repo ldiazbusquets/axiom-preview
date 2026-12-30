@@ -1,10 +1,10 @@
 # AXIOM preview
 
-Static preview of the AXIOM-01 homelab dashboard. No build step: open `index.html` or serve the folder.
+Static preview of the AXIOM-01 homelab dashboard. No build step. Serve the folder (the 3D view uses ES modules, so `file://` will not load it): `python3 -m http.server`. three.js is vendored in `vendor/three`.
 
-- Six themes, switchable from the top bar or the command palette (Cmd/Ctrl+K): Steel, Glass, Obsidian, Titanium, Dusk, Carbon. The choice is remembered.
+- Nine themes plus Auto (follows your device), switchable from the top bar or the command palette (Cmd/Ctrl+K): Steel, Glass, Obsidian, Titanium, Dusk, Carbon, Ember, Paper, Signal. The choice is remembered. An accent picker (Ice, Copper, Mint, Violet, Rose) sits in the same menu.
 - Five workspaces: Overview, Compute, AI Lab, Finance Lab, Network (`#overview`, `#compute`, ...).
-- TALOS particle sphere with four phases (idle, spool-up, blue fill, implode and return), HERETIC and LADON icons, clickable hardware view, toasts, loading, stale and error states.
+- 3D hardware view of the B4-mATX build (orbit, click parts, explode), alert feed with rules, standby mode (click the core, wake with any key), TALOS particle sphere with four phases (idle, spool-up, blue fill, implode and return), HERETIC and LADON icons, clickable hardware view, toasts, loading, stale and error states.
 - All values are sample data (`js/data.js`).
 
 ## Add a theme

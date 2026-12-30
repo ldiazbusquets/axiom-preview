@@ -7,7 +7,10 @@ window.AXIOM = {
     { id: 'obsidian', name: 'Obsidian', note: 'Pure black, one white accent',         a: '#000000', b: '#fafafa' },
     { id: 'titanium', name: 'Titanium', note: 'Light, matte, brushed metal',          a: '#f5f3f0', b: '#3b4048' },
     { id: 'dusk',     name: 'Dusk',     note: 'Deep blue slate, steel highlights',    a: '#101724', b: '#9fb7d8' },
-    { id: 'carbon',   name: 'Carbon',   note: 'Dense terminal, blue accent',          a: '#0f1013', b: '#5aa9ff' }
+    { id: 'carbon',   name: 'Carbon',   note: 'Dense terminal, blue accent',          a: '#0f1013', b: '#5aa9ff' },
+    { id: 'ember',    name: 'Ember',    note: 'Near black, muted copper',             a: '#110e0c', b: '#c98a67' },
+    { id: 'paper',    name: 'Paper',    note: 'Light editorial, serif headings',      a: '#fbf9f4', b: '#8c2f39' },
+    { id: 'signal',   name: 'Signal',   note: 'Ops room black, one green',            a: '#080d0b', b: '#3ddc84' }
   ],
 
   tabs: [

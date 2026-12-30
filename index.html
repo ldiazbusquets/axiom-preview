@@ -4,28 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23b4bac3%27%3E%3Cpolygon points=%2712,3 19,7.5 19,16.5 12,21 5,16.5 5,7.5%27/%3E%3C/svg%3E">
 <meta name="theme-color" content="#07080a">
 <title>AXIOM-01 · Preview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Inter:wght@300;400;500;600&family=Inter+Tight:wght@300;400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Inter:wght@300;400;500;600&family=Inter+Tight:wght@300;400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
 <script>(function(){try{var p=new URLSearchParams(location.search).get('theme')||localStorage.getItem('axiom-theme');if(p)document.documentElement.setAttribute('data-theme',p)}catch(e){}})()</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
 <body>
 <div class="shell">
   <header class="topbar">
-    <a class="brand" href="#overview" aria-label="AXIOM, overview">
-      <svg class="core" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-        <g class="cage"><polygon points="12,1.5 21.1,6.75 21.1,17.25 12,22.5 2.9,17.25 2.9,6.75" stroke-width=".8" opacity=".45"/></g>
-        <g stroke-width="1"><polygon points="12,5 18,8.5 18,15.5 12,19 6,15.5 6,8.5"/><path d="M12 5v14M6 8.5l12 7M18 8.5l-12 7" opacity=".55"/></g>
-      </svg>
-      AXIOM
-    </a>
+    <div class="brand">
+      <button class="coreBtn" id="coreBtn" aria-label="Enter standby mode" title="Standby">
+        <svg class="core" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <g class="cage"><polygon points="12,1.5 21.1,6.75 21.1,17.25 12,22.5 2.9,17.25 2.9,6.75" stroke-width=".8" opacity=".45"/></g>
+          <g stroke-width="1"><polygon points="12,5 18,8.5 18,15.5 12,19 6,15.5 6,8.5"/><path d="M12 5v14M6 8.5l12 7M18 8.5l-12 7" opacity=".55"/></g>
+        </svg>
+      </button>
+      <a href="#overview" aria-label="AXIOM, overview">AXIOM</a>
+    </div>
     <nav class="tabs" id="tabs" aria-label="Workspaces"></nav>
     <div class="tools">
       <div class="status"><span class="dot"></span><span>Nominal</span></div>
+      <button class="btn bell" id="bellBtn" aria-label="Alerts" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="badge" id="badge" hidden>0</span></button>
       <button class="btn" id="palBtn" aria-label="Open command palette"><span>Search</span><kbd id="kbd">Ctrl K</kbd></button>
       <button class="btn" id="themeBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose theme"><span class="sw"></span><span id="themeName">Steel</span></button>
     </div>
@@ -42,9 +47,42 @@
 
   <footer class="foot">
     <span>Preview · sample values</span>
-    <span>Themes: Steel, Glass, Obsidian, Titanium, Dusk, Carbon</span>
+    <span>Nine themes, plus Auto</span>
     <a href="https://github.com/ldiazbusquets/axiom-preview">ldiazbusquets/axiom-preview</a>
   </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Alerts" aria-hidden="true">
+  <header>
+    <h2>Alerts</h2>
+    <div class="seg" id="feedSeg" role="tablist"><button class="on" data-f="all">All</button><button data-f="alerts">Needs attention</button></div>
+    <button class="x" id="drawerX" aria-label="Close">×</button>
+  </header>
+  <ul class="feed" id="feed"></ul>
+  <footer><button class="pbtn" id="markRead">Mark all read</button><p>Rules: GPU temperature above 74 °C, CPU temperature above 72 °C, any source stale or unreachable.</p></footer>
+</aside>
+
+<div class="standby" id="standby" aria-hidden="true" hidden>
+  <canvas id="rain"></canvas>
+  <div class="sb-vig"></div>
+  <div class="sb-center" id="sbCenter">
+    <div class="sb-core" id="sbCore">
+      <i class="ring r1"></i><i class="ring r2"></i><i class="ring r3"></i>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+        <g class="cage"><polygon points="12,1.5 21.1,6.75 21.1,17.25 12,22.5 2.9,17.25 2.9,6.75" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".45"/></g>
+        <g class="mid"><polygon points="12,5 18,8.5 18,15.5 12,19 6,15.5 6,8.5" stroke-width="1.4" vector-effect="non-scaling-stroke"/><path d="M12 5v14M6 8.5l12 7M18 8.5l-12 7" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".5"/><polygon points="12,9 15,10.75 15,13.25 12,15 9,13.25 9,10.75" stroke-width="1.2" vector-effect="non-scaling-stroke" fill="currentColor" fill-opacity=".18"/></g>
+      </svg>
+    </div>
+    <div class="sb-read" id="sbRead">
+      <div class="sb-name">AXIOM-01</div>
+      <div class="sb-state" id="sbState">[ STANDING BY ]</div>
+      <div class="sb-clock" id="sbClock">--:--</div>
+      <div class="sb-date" id="sbDate"></div>
+      <div class="sb-line" id="sbLine"></div>
+    </div>
+  </div>
+  <div class="sb-wake">Press any key or click to wake</div>
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -56,5 +94,6 @@
 
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script src="js/standby.js"></script>
 </body>
 </html>

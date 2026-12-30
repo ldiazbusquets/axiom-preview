@@ -50,19 +50,70 @@
   }
 
   /* ---------- state ---------- */
-  let tab = 'overview', mode = 'ok', pi = 0, talos = null, hwSel = 'gpu', afterRender = null;
+  let rendered = false, tab = 'overview', mode = 'ok', pi = 0, talos = null, hwSel = 'gpu', afterRender = null;
   const A = { hx: false, ln: false };
 
-  /* ---------- theme ---------- */
+  /* ---------- theme, auto mode, accent ---------- */
+  const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+  let themePref = 'steel';
+  const ACC = [
+    { id: 'default', n: 'Theme default' },
+    { id: 'ice',    n: 'Ice',    d: '#8fd3ff', l: '#0b6e94' },
+    { id: 'copper', n: 'Copper', d: '#d99874', l: '#a4552b' },
+    { id: 'mint',   n: 'Mint',   d: '#7fe0b4', l: '#1f8a5f' },
+    { id: 'violet', n: 'Violet', d: '#b9a2ff', l: '#6a4fd1' },
+    { id: 'rose',   n: 'Rose',   d: '#ff93a8', l: '#c0344f' }
+  ];
+  let accent = store.get('axiom-accent') || 'default';
+  function applyAccent() {
+    const a = ACC.find(x => x.id === accent), keys = ['--accent', '--live', '--bar', '--chart-a'];
+    if (!a || a.id === 'default') keys.forEach(k => root.style.removeProperty(k));
+    else { const light = getComputedStyle(root).colorScheme.indexOf('light') === 0, c = light ? a.l : a.d; keys.forEach(k => root.style.setProperty(k, c)); }
+    $$('.acc button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.acc === (a ? a.id : 'default'))));
+  }
+  function setAccent(id) { accent = id; store.set('axiom-accent', id); applyAccent(); document.dispatchEvent(new CustomEvent('themechange')); }
   function setTheme(id, persist) {
-    const t = D.themes.find(x => x.id === id) || D.themes[0];
-    root.dataset.theme = t.id;
-    if (persist !== false) store.set('axiom-theme', t.id);
-    $('#themeName').textContent = t.name;
+    themePref = id === 'auto' ? 'auto' : (D.themes.some(x => x.id === id) ? id : D.themes[0].id);
+    const resolved = themePref === 'auto' ? (darkMQ.matches ? 'obsidian' : 'titanium') : themePref;
+    root.dataset.theme = resolved;
+    if (persist !== false) store.set('axiom-theme', themePref);
+    $('#themeName').textContent = themePref === 'auto' ? 'Auto' : D.themes.find(x => x.id === resolved).name;
+    applyAccent();
     const m = $('meta[name="theme-color"]');
     if (m) m.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#000');
-    $$('#themeMenu li').forEach(li => li.setAttribute('aria-selected', li.dataset.id === t.id));
+    $$('#themeMenu li[data-id]').forEach(li => li.setAttribute('aria-selected', String(li.dataset.id === themePref)));
     document.dispatchEvent(new CustomEvent('themechange'));
+  }
+  darkMQ.addEventListener('change', () => { if (themePref === 'auto') setTheme('auto', false); });
+
+  /* ---------- alert feed ---------- */
+  const FEED = []; let feedId = 0, feedFilter = 'all';
+  D.activity.forEach(a => FEED.push({ id: feedId++, t: a.t, sev: 'info', m: a.m, read: true }));
+  const hhmm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const unread = () => FEED.filter(x => !x.read && x.sev !== 'info').length;
+  const critical = () => FEED.some(x => !x.read && x.sev === 'crit');
+  const feedItem = (x, isNew) => '<li class="al ' + x.sev + (x.read ? '' : ' unread') + (isNew ? ' new' : '') + '"><i class="dot"></i><div><b>' + x.m + '</b><span>' + x.t + '</span></div></li>';
+  function renderFeed(newId) {
+    const list = FEED.filter(x => feedFilter === 'all' || x.sev !== 'info');
+    const f = $('#feed');
+    if (f) f.innerHTML = list.length ? list.map(x => feedItem(x, x.id === newId)).join('') : '<li class="none">Nothing needs attention.</li>';
+    const mf = $('#miniFeed'); if (mf) mf.innerHTML = FEED.slice(0, 6).map(x => feedItem(x, x.id === newId)).join('');
+    const n = unread(), b = $('#badge'); if (b) { b.hidden = !n; b.textContent = n; }
+  }
+  function pushAlert(sev, m, title) {
+    const x = { id: feedId++, t: hhmm(new Date()), sev, m, read: sev === 'info' };
+    FEED.unshift(x); renderFeed(x.id);
+    if (sev !== 'info' || title) toast(title || (sev === 'crit' ? 'Needs attention' : 'Warning'), m, sev);
+  }
+  function openDrawer() { document.body.classList.add('drawer-open'); $('#drawer').classList.add('open'); $('#scrim').classList.add('open'); $('#drawer').setAttribute('aria-hidden', 'false'); $('#bellBtn').setAttribute('aria-expanded', 'true'); $('#themeMenu').hidden = true; renderFeed(); $('#drawerX').focus(); }
+  function closeDrawer() { document.body.classList.remove('drawer-open'); $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); $('#bellBtn').setAttribute('aria-expanded', 'false'); }
+  const RULES = [
+    { k: 'gtemp', lim: 74, get: () => T.gtemp, m: v => 'GPU temperature reached ' + v.toFixed(0) + ' °C (limit 74 °C)' },
+    { k: 'ctemp', lim: 72, get: () => T.ctemp, m: v => 'CPU temperature reached ' + v.toFixed(0) + ' °C (limit 72 °C)' }
+  ];
+  const cool = {};
+  function checkRules(force) {
+    RULES.forEach(r => { const v = r.get(); if (v > r.lim && (force || !cool[r.k] || Date.now() - cool[r.k] > 90000)) { cool[r.k] = Date.now(); pushAlert('warn', r.m(v)); } });
   }
 
   /* ---------- building blocks ---------- */
@@ -85,13 +136,23 @@
       p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ') + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2"/></svg>';
   }
 
+  const LV = { tps: 42, down: 214, up: 38, lat: 9, dns: 1284 };
+  function kval(key, def) {
+    switch (key) {
+      case 'gpu': return T.gpu; case 'mem': return T.ram; case 'pwr': return T.psu; case 'cpu': return T.cpu;
+      case 'ctemp': return T.ctemp; case 'gtemp': return T.gtemp; case 'vram': return T.vram;
+      default: return LV[key] !== undefined ? LV[key] : def;
+    }
+  }
+  const KPCT = { gpu: v => v, tps: v => v / 80 * 100, mem: v => v / 32 * 100, pwr: v => v / 750 * 100, cpu: v => v, ctemp: v => v, gtemp: v => v, vram: v => v / 8 * 100, down: v => v / 480 * 100, up: v => v, lat: v => v / 75 * 100, dns: v => v / 7000 * 100 };
   function kpi(o) {
     const i = pi++;
     const err = mode === 'error';
-    const dec = o.dec || 0;
-    const val = err ? '<span>\u2014</span>' : '<span data-to="' + o.val + '" data-dec="' + dec + '">' + fmt(o.val, dec) + '</span>';
+    const dec = o.dec || 0, kv = kval(o.key, o.val);
+    o.pct = clamp(KPCT[o.key](kv), 0, 100);
+    const val = err ? '<span>\u2014</span>' : '<span data-to="' + kv.toFixed(dec) + '" data-dec="' + dec + '">' + fmt(kv, dec) + '</span>';
     const sub = mode === 'stale' ? 'Stale · 4 min' : (err ? 'Unavailable' : o.sub);
-    return '<section class="panel kpi c3" style="--i:' + i + '"><div class="lb">' + o.lb + '</div>' +
+    return '<section class="panel kpi c3" data-k="' + o.key + '" data-dec="' + dec + '" style="--i:' + i + '"><div class="lb">' + o.lb + '</div>' +
       '<div class="row"><div class="val">' + val + (o.unit ? '<i>' + o.unit + '</i>' : '') + '</div>' + (err ? '' : spark(SER[o.key].slice(-28))) + '</div>' +
       '<div class="bar"><i style="--w:' + (err ? 0 : o.pct) + '%"></i></div><div class="sub">' + sub + '</div></section>';
   }
@@ -157,8 +218,25 @@
   function plist() {
     return '<div class="plist">' + PARTS.map(p => '<button data-p="' + p.id + '" class="' + (p.id === hwSel ? 'sel' : '') + '"><span>' + p.name + '</span><span class="lb">' + p.status + '</span></button>').join('') + '</div>';
   }
+  const PARTNAMES = {}; PARTS.forEach(p => { PARTNAMES[p.id] = p.name; });
+  let hwMode = store.get('axiom-hwmode') || '3d', hw3d = null, hwTok = 0, hwEx = false;
+  function hwBar() {
+    return '<div class="hwbar"><div class="seg" id="hwSeg"><button data-m="3d" class="' + (hwMode === '3d' ? 'on' : '') + '">3D</button><button data-m="2d" class="' + (hwMode === '2d' ? 'on' : '') + '">Schematic</button></div>' +
+      (hwMode === '3d' ? '<button class="pbtn" id="hwEx">' + (hwEx ? 'Assemble' : 'Explode') + '</button>' : '') + '</div>';
+  }
+  function setHwMode(m) { hwMode = m; store.set('axiom-hwmode', m); if (tab === 'compute') render(); }
+  function toggleExplode() { hwEx = !hwEx; if (hw3d && !hw3d.failed) hw3d.explode(hwEx); const b = $('#hwEx'); if (b) b.textContent = hwEx ? 'Assemble' : 'Explode'; }
+  function mount3d() {
+    const host = $('#hw3d'); if (!host) return;
+    const tok = ++hwTok;
+    import('./hw3d.js').then(m => {
+      if (tok !== hwTok || !$('#hw3d')) return;
+      hw3d = m.mountHW(host, { names: PARTNAMES, getSel: () => hwSel, onSelect: selectPart });
+      if (!hw3d.failed && hwEx) hw3d.explode(true);
+    }).catch(() => { host.innerHTML = '<div class="fail">The 3D view could not load. Use the schematic.</div>'; });
+  }
   function selectPart(id) {
-    hwSel = id;
+    hwSel = id; if (hw3d && !hw3d.failed) hw3d.setSel(id);
     $$('.hw-g').forEach(g => g.classList.toggle('sel', g.dataset.p === id));
     $$('.plist button').forEach(b => b.classList.toggle('sel', b.dataset.p === id));
     const d = $('#hwDetail'); if (d) d.innerHTML = hwDetail();
@@ -180,17 +258,17 @@
   }
   function runHeretic() {
     if (A.hx) return; A.hx = true; paintAgents();
-    setTimeout(() => { A.hx = false; paintAgents(); toast('HERETIC', 'Sample investigation finished.'); }, 6500);
+    setTimeout(() => { A.hx = false; paintAgents(); pushAlert('info', 'HERETIC finished a sample investigation', 'HERETIC'); }, 6500);
   }
   function runLadon() {
     if (A.ln) return; A.ln = true; paintAgents();
-    setTimeout(() => { A.ln = false; paintAgents(); toast('LADON', 'Sample holdings scan finished.'); }, 4200);
+    setTimeout(() => { A.ln = false; paintAgents(); pushAlert('info', 'LADON finished a sample holdings scan', 'LADON'); }, 4200);
   }
 
   /* ---------- toasts ---------- */
-  function toast(title, msg) {
+  function toast(title, msg, sev) {
     const box = $('#toasts'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+    const el = document.createElement('div'); el.className = 'toast' + (sev ? ' ' + sev : ''); el.setAttribute('role', 'status');
     el.innerHTML = '<i class="dot"></i><div><b>' + title + '</b><span>' + msg + '</span></div><button aria-label="Dismiss">\u00d7</button>';
     const kill = () => { el.classList.add('out'); setTimeout(() => el.remove(), 260); };
     el.querySelector('button').onclick = kill; box.appendChild(el); setTimeout(kill, 5200);
@@ -317,7 +395,7 @@
       kpi({ lb: 'System power', val: 164, unit: 'W', pct: 22, key: 'pwr', sub: 'SF750 · 750 W' }),
       chartPanel({ span: 'c8', title: 'GPU utilization', key: 'gpu', h: 210 }),
       panel({ span: 'c4', title: 'Services', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Port', n: 1 }, { h: 'State', r: 1 }], D.services.map(s => [s.name, s.port, st(s.state, s.text)])) }),
-      panel({ span: 'c5', title: 'Recent activity', data: 1, src: 'the event log', body: log(D.activity) }),
+      panel({ span: 'c5', title: 'Alert feed', right: '<button class="chip" data-act="openfeed">View all</button>', body: '<ul class="mini-feed" id="miniFeed">' + FEED.slice(0, 6).map(x => feedItem(x)).join('') + '</ul>' }),
       panel({ span: 'c7', title: 'Virtual machines', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Role' }, { h: 'Memory', n: 1 }, { h: 'State', r: 1 }], D.vms.map(v => [v.name, '<span style="color:var(--dim)">' + v.role + '</span>', v.mem, st(v.state, v.text)])) })
     ].join(''),
 
@@ -326,7 +404,7 @@
       kpi({ lb: 'CPU temp', val: 58, unit: '°C', pct: 58, key: 'ctemp', sub: 'NH-D12L' }),
       kpi({ lb: 'GPU temp', val: 61, unit: '°C', pct: 61, key: 'gtemp', sub: 'RTX 2080' }),
       kpi({ lb: 'VRAM', val: 2.9, dec: 1, unit: 'of 8 GB', pct: 36, key: 'vram', sub: 'qwen2.5:7b loaded' }),
-      panel({ span: 'c8', title: 'Hardware', cls: 'hw', right: '<span class="lb">AXIOM-01 · select a part</span>', body: hwSVG() + '<div class="hwd" id="hwDetail">' + hwDetail() + '</div>' }),
+      panel({ span: 'c8', title: 'Hardware', cls: 'hw', right: hwBar(), body: (hwMode === '3d' ? '<div class="hw3d" id="hw3d"></div>' : hwSVG()) + '<div class="hwd" id="hwDetail">' + hwDetail() + '</div>' }),
       panel({ span: 'c4', title: 'Parts', body: plist() + '<div class="lb" style="margin:4px 0 10px">Case</div>' + spec([['Model', 'Lian Li B4-mATX'], ['Size', '420 \u00d7 191 \u00d7 288 mm'], ['Volume', 'About 23 L'], ['GPU limit', '358 mm'], ['Cooler limit', '162 mm']]) }),
       panel({ span: 'c6', title: 'CPU cores', data: 1, src: 'the host', body: meter(D.cores.map((v, i) => ['Core ' + i, v, v + ' %'])) }),
       chartPanel({ span: 'c6', title: 'CPU load', key: 'cpu', h: 220 }),
@@ -366,7 +444,7 @@
   };
 
   /* ---------- charts ---------- */
-  function drawChart(el) {
+  function drawChart(el, drawIn) {
     const key = el.dataset.key, cfg = D.series[key], vals = SER[key];
     const h = Math.max(+el.dataset.h || 200, el.clientHeight), w = Math.max(240, el.clientWidth), n = vals.length, pt = 14, pb = 6;
     const lo0 = Math.min.apply(null, vals), hi0 = Math.max.apply(null, vals), p = (hi0 - lo0) * 0.12 || 1, lo = lo0 - p, hi = hi0 + p;
@@ -378,10 +456,11 @@
     let grid = ''; for (let g = 0; g < 4; g++) { const y = pt + g * (h - pt - pb) / 3; grid += '<line class="grid-l" x1="0" x2="' + w + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>'; }
     el.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><defs><linearGradient id="' + gid + '" x1="0" x2="0" y1="0" y2="1"><stop class="a0" offset="0"/><stop class="a1" offset="1"/></linearGradient></defs>' +
       grid + '<line class="base" x1="0" x2="' + w + '" y1="' + Y(avg).toFixed(1) + '" y2="' + Y(avg).toFixed(1) + '"/>' +
-      '<path d="' + area + '" fill="url(#' + gid + ')"/><path class="ln" d="' + line + '"/>' +
+      '<path ' + (drawIn ? 'class="area" ' : '') + 'd="' + area + '" fill="url(#' + gid + ')"/><path class="ln" d="' + line + '"/>' +
       '<circle class="hi" cx="' + X(iHi).toFixed(1) + '" cy="' + Y(hi0).toFixed(1) + '" r="3"/><circle class="lo" cx="' + X(iLo).toFixed(1) + '" cy="' + Y(lo0).toFixed(1) + '" r="3"/>' +
       '<circle class="last" cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(vals[n - 1]).toFixed(1) + '" r="3.5"/>' +
       '<line class="guide" y1="' + pt + '" y2="' + (h - pb) + '" x1="0" x2="0" style="opacity:0"/><circle class="last" r="4" style="opacity:0"/></svg><div class="tip"></div>';
+    if (drawIn) { const ln = el.querySelector('.ln'); ln.style.setProperty('--len', Math.ceil(ln.getTotalLength())); ln.classList.add('draw'); }
     const svg = el.firstChild, guide = svg.querySelector('.guide'), dot = svg.querySelectorAll('circle.last')[1], tip = el.querySelector('.tip');
     const move = ev => {
       const rect = svg.getBoundingClientRect(), x = clamp(ev.clientX - rect.left, 0, w), i = Math.round(x / w * (n - 1));
@@ -392,9 +471,9 @@
       tip.style.left = clamp(px, 56, w - 56) + 'px'; tip.classList.add('on');
     };
     const leave = () => { guide.style.opacity = 0; dot.style.opacity = 0; tip.classList.remove('on'); };
-    el.onpointermove = move; el.onpointerleave = leave; el.onpointerdown = move;
+    el.onpointermove = move; el.onpointerenter = () => { el.dataset.hot = 1; }; el.onpointerleave = () => { delete el.dataset.hot; leave(); }; el.onpointerdown = move;
   }
-  const drawCharts = () => $$('.chart').forEach(drawChart);
+  const drawCharts = first => $$('.chart').forEach(el => drawChart(el, !!first && !STILL && !REDUCED));
 
   function countUp() {
     if (STILL || REDUCED) return;
@@ -407,16 +486,27 @@
   }
 
   /* ---------- render and routing ---------- */
+  function moveInd(instant) {
+    const ind = $('#ind'), t = $('.tab.on'); if (!ind || !t) return;
+    if (instant) ind.style.transition = 'none';
+    ind.style.width = t.offsetWidth + 'px'; ind.style.height = t.offsetHeight + 'px';
+    ind.style.transform = 'translate(' + t.offsetLeft + 'px,' + t.offsetTop + 'px)';
+    ind.classList.add('on');
+    if (instant) { void ind.offsetWidth; ind.style.transition = ''; }
+    const tabs = $('#tabs'); if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: Math.max(0, t.offsetLeft - 20), behavior: 'smooth' });
+  }
   function render() {
+    hwTok++; if (hw3d) { hw3d.destroy(); hw3d = null; }
     if (talos) { talos.destroy(); talos = null; }
     pi = 0;
     $('#view').innerHTML = views[tab]();
     $('#hero').hidden = tab !== 'overview';
     $$('.tab').forEach(t => { const on = t.dataset.id === tab; t.classList.toggle('on', on); on ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'); });
     document.title = (D.tabs.find(t => t.id === tab).label) + ' · AXIOM-01';
-    drawCharts(); countUp(); paintAgents();
+    moveInd(!rendered); rendered = true;
+    drawCharts(true); countUp(); paintAgents(); renderFeed(); mount3d();
     const cv = $('#talos');
-    if (cv) talos = createTalos(cv, talosCaption, () => toast('TALOS', 'Sample job complete in 9.0 s.'));
+    if (cv) talos = createTalos(cv, talosCaption, () => pushAlert('info', 'TALOS sample job completed in 9.0 s', 'TALOS'));
     if (afterRender) { const f = afterRender; afterRender = null; f(); }
   }
   function route() {
@@ -429,14 +519,15 @@
 
   function setMode(m) {
     mode = m; render();
-    if (m === 'stale') toast('Stale data', 'Panels are flagged until the source answers.');
-    if (m === 'error') toast('Source unreachable', 'Panels show an error instead of old numbers.');
+    if (m === 'stale') pushAlert('warn', 'Prometheus stopped answering. Panels are flagged stale.');
+    if (m === 'error') pushAlert('crit', 'Proxmox is unreachable. Panels show an error instead of old numbers.');
+    if (m === 'ok') pushAlert('info', 'All sources are answering again', 'Reconnected');
   }
   function simulateLoading(ms) {
     const v = $('#view'); v.classList.add('is-loading');
     return new Promise(res => setTimeout(() => { v.classList.remove('is-loading'); res(); }, ms));
   }
-  function retry() { simulateLoading(900).then(() => { mode = 'ok'; render(); toast('Reconnected', 'Sources are answering again.'); }); }
+  function retry() { simulateLoading(900).then(() => { mode = 'ok'; render(); pushAlert('info', 'All sources are answering again', 'Reconnected'); }); }
 
   /* ---------- command palette ---------- */
   const dlg = $('#palette'), pin = $('#pin'), pl = $('#pl');
@@ -445,7 +536,17 @@
     return [].concat(
       D.tabs.map(t => ({ n: 'Go to ' + t.label, k: 'Workspace', a: () => go(t.id) })),
       D.themes.map(t => ({ n: 'Theme: ' + t.name, k: 'Theme', a: () => setTheme(t.id) })),
+      [{ n: 'Theme: Auto (follows your device)', k: 'Theme', a: () => setTheme('auto') }],
+      ACC.map(a => ({ n: 'Accent: ' + a.n, k: 'Accent', a: () => setAccent(a.id) })),
       [
+        { n: 'Enter standby', k: 'Mode', a: () => window.AXIOM_SB && AXIOM_SB.enter() },
+        { n: 'Auto standby after 5 idle minutes: ' + (window.AXIOM_SB && AXIOM_SB.auto() ? 'turn off' : 'turn on'), k: 'Mode', a: () => { const v = AXIOM_SB.auto(!AXIOM_SB.auto()); toast('Auto standby', v ? 'On. AXIOM sleeps after five idle minutes.' : 'Off.'); } },
+        { n: 'Open alerts', k: 'Alerts', a: openDrawer },
+        { n: 'Hardware: 3D view', k: 'Compute', a: () => goThen('compute', () => setHwMode('3d')) },
+        { n: 'Hardware: schematic view', k: 'Compute', a: () => goThen('compute', () => setHwMode('2d')) },
+        { n: 'Hardware: explode or assemble', k: 'Compute', a: () => goThen('compute', () => { if (hwMode !== '3d') setHwMode('3d'); setTimeout(toggleExplode, 500); }) },
+        { n: 'Hardware: reset 3D view', k: 'Compute', a: () => goThen('compute', () => hw3d && hw3d.resetView && hw3d.resetView()) },
+        { n: 'Simulate GPU temperature spike', k: 'State', a: () => { T.gtemp = 79; checkRules(true); const d = $('#hwDetail'); if (d) d.innerHTML = hwDetail(); } },
         { n: 'Run TALOS sample job', k: 'AI Lab', a: () => goThen('ai', () => talos && talos.run()) },
         { n: 'Start HERETIC investigation', k: 'Finance Lab', a: () => goThen('finance', runHeretic) },
         { n: 'Scan holdings with LADON', k: 'Finance Lab', a: () => goThen('finance', runLadon) },
@@ -475,20 +576,64 @@
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
   /* ---------- wiring ---------- */
+  let upSecs = D.uptime;
+  const upText = () => pad(Math.floor(upSecs / 3600)) + ':' + pad(Math.floor(upSecs % 3600 / 60)) + ':' + pad(upSecs % 60);
+
+  function view_animSettle() {
+    $('#view').addEventListener('animationend', e => { if (e.target.classList && e.target.classList.contains('panel')) e.target.classList.add('settled'); });
+  }
+
+  function countTo(el, to, dec) {
+    const from = +el.dataset.to; el.dataset.to = to.toFixed(dec);
+    if (REDUCED || from === to) { el.textContent = fmt(to, dec); return; }
+    const t0 = performance.now(), d = 650;
+    const step = n => { const k = clamp((n - t0) / d, 0, 1), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e, dec); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function liveTick() {
+    if (document.hidden || (window.AXIOM_SB && AXIOM_SB.isOn())) return;
+    const j = (v, sp, a, b) => clamp(v + (Math.random() - 0.5) * sp, a, b);
+    walk();
+    LV.tps = j(LV.tps, 6, 22, 66); LV.down = j(LV.down, 40, 60, 420); LV.up = j(LV.up, 8, 8, 80); LV.lat = j(LV.lat, 2, 6, 20); LV.dns += (Math.random() * 4) | 0;
+    const push = { gpu: T.gpu, tps: LV.tps, mem: T.ram, pwr: T.psu, cpu: T.cpu, ctemp: T.ctemp, gtemp: T.gtemp, vram: T.vram, down: LV.down, up: LV.up, lat: LV.lat };
+    Object.keys(push).forEach(k => { SER[k].push(push[k]); SER[k].shift(); });
+    if (mode === 'ok') $$('[data-k]').forEach(sec => {
+      const k = sec.dataset.k, dec = +sec.dataset.dec || 0, v = kval(k), el = sec.querySelector('[data-to]'); if (!el) return;
+      countTo(el, v, dec);
+      const bar = sec.querySelector('.bar i'); if (bar) bar.style.setProperty('--w', clamp(KPCT[k](v), 0, 100).toFixed(0) + '%');
+      const sp = sec.querySelector('.spark'); if (sp && SER[k]) sp.outerHTML = spark(SER[k].slice(-28));
+    });
+    $$('.chart').forEach(el => { if (!el.dataset.hot) drawChart(el, false); });
+    const d = $('#hwDetail'); if (d) d.innerHTML = hwDetail();
+    checkRules();
+  }
+
   function init() {
     $('#tabs').innerHTML = D.tabs.map(t => '<button class="tab" data-id="' + t.id + '">' + t.label + '</button>').join('');
-    $('#themeMenu').innerHTML = D.themes.map(t => '<li role="option" data-id="' + t.id + '"><span class="sw" style="--a:' + t.a + ';--b:' + t.b + '"></span>' + t.name + '<small>' + t.note + '</small></li>').join('');
+    $('#themeMenu').innerHTML = D.themes.map(t => '<li role="option" data-id="' + t.id + '"><span class="sw" style="--a:' + t.a + ';--b:' + t.b + '"></span>' + t.name + '<small>' + t.note + '</small></li>').join('') +
+      '<li role="option" data-id="auto"><span class="sw" style="--a:#000;--b:#f5f3f0"></span>Auto<small>Follows your device</small></li>' +
+      '<li class="acc-row" role="presentation"><small>Accent</small><div class="acc">' + ACC.map(a => '<button class="' + (a.id === 'default' ? 'def' : '') + '" data-acc="' + a.id + '" aria-label="' + a.n + ' accent" title="' + a.n + '" style="--c:' + (a.d || 'transparent') + '" aria-pressed="false"></button>').join('') + '</div></li>';
+    $('#tabs').insertAdjacentHTML('beforeend', '<span class="ind" id="ind"></span>');
     $('#kbd').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '\u2318K' : 'Ctrl K';
 
     $('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.id); });
     $('#themeBtn').addEventListener('click', e => { e.stopPropagation(); const m = $('#themeMenu'); m.hidden = !m.hidden; $('#themeBtn').setAttribute('aria-expanded', String(!m.hidden)); });
-    $('#themeMenu').addEventListener('click', e => { const li = e.target.closest('li'); if (li) { setTheme(li.dataset.id); $('#themeMenu').hidden = true; $('#themeBtn').setAttribute('aria-expanded', 'false'); } });
+    $('#themeMenu').addEventListener('click', e => { const ab = e.target.closest('[data-acc]'); if (ab) { setAccent(ab.dataset.acc); return; } const li = e.target.closest('li[data-id]'); if (li) { setTheme(li.dataset.id); $('#themeMenu').hidden = true; $('#themeBtn').setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('click', e => { if (!e.target.closest('#themeMenu')) { $('#themeMenu').hidden = true; $('#themeBtn').setAttribute('aria-expanded', 'false'); } });
     $('#palBtn').addEventListener('click', openPal);
+    $('#bellBtn').addEventListener('click', () => ($('#drawer').classList.contains('open') ? closeDrawer() : openDrawer()));
+    $('#drawerX').addEventListener('click', closeDrawer); $('#scrim').addEventListener('click', closeDrawer);
+    $('#markRead').addEventListener('click', () => { FEED.forEach(x => { x.read = true; }); renderFeed(); });
+    $('#feedSeg').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; feedFilter = b.dataset.f; $$('#feedSeg button').forEach(x => x.classList.toggle('on', x === b)); renderFeed(); });
+    document.addEventListener('themechange', () => { if (hw3d && !hw3d.failed) hw3d.refreshColors(); });
+    view_animSettle();
 
     const view = $('#view');
     view.addEventListener('click', e => {
       if (e.target.closest('[data-act="retry"]')) return retry();
+      if (e.target.closest('[data-act="openfeed"]')) return openDrawer();
+      const seg = e.target.closest('#hwSeg [data-m]'); if (seg) return setHwMode(seg.dataset.m);
+      if (e.target.closest('#hwEx')) return toggleExplode();
       if (e.target.closest('#tRun') && talos) return talos.run();
       if (e.target.closest('#hxRun')) return runHeretic();
       if (e.target.closest('#lnRun')) return runLadon();
@@ -503,23 +648,24 @@
       const typing = /INPUT|TEXTAREA/.test((e.target.tagName || ''));
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dlg.open ? dlg.close() : openPal(); }
       else if (e.key === '/' && !typing && !dlg.open) { e.preventDefault(); openPal(); }
-      else if (e.key === 'Escape') { $('#themeMenu').hidden = true; }
+      else if (e.key === 'Escape') { $('#themeMenu').hidden = true; closeDrawer(); }
     });
 
-    let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(drawCharts, 120); }).observe(view);
+    let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { drawCharts(false); moveInd(); }, 120); }).observe(view);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveInd());
     window.addEventListener('hashchange', route);
 
+    window.AXIOM_API = { unread, critical, closeDrawer, sample: () => ({ up: upText(), svc: '5 of 7 services', gpu: T.gpu.toFixed(0) + ' %', pwr: T.psu + ' W' }) };
     const want = qs.get('theme') || store.get('axiom-theme') || 'steel';
     setTheme(want, !qs.get('theme'));
     route();
 
     if (!STILL) {
-      let up = D.uptime;
-      const tick = () => { const s = up++; $('#up').textContent = 'T+ ' + pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+      const tick = () => { $('#up').textContent = 'T+ ' + upText(); upSecs++; };
       tick(); setInterval(tick, 1000);
-      setInterval(() => { walk(); const d = $('#hwDetail'); if (d && !document.hidden) d.innerHTML = hwDetail(); }, 2600);
+      setInterval(liveTick, 3200);
     } else {
-      const s = D.uptime; $('#up').textContent = 'T+ ' + pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60);
+      $('#up').textContent = 'T+ ' + upText();
     }
   }
   init();

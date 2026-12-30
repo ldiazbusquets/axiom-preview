@@ -33,7 +33,7 @@ html[data-theme="steel"]{
   --accent:#b4bac3; --ok:#8fd3a6; --err:#ff6b61;
   --chart-line:#d6dae0; --chart-w:1.4; --chart-a:#fff; --area-op:.09; --hi:#fff; --lo:#8d949f; --last:#fff; --grid:#181a1f; --grid-dash:none; --base:#3a3e45;
   --bar:#b4bac3; --bar-track:#181a1f; --bar-r:0;
-  --tab-pad:8px 12px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:#b4bac3; --tab-case:uppercase; --tab-track:.2em; --tab-size:11px;
+  --tab-pad:8px 12px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:var(--accent); --tab-case:uppercase; --tab-track:.2em; --tab-size:11px;
   --btn-bg:transparent; --btn-border:#2b2f36; --btn-r:2px; --chip-r:2px;
   --menu-bg:#111317; --tip-bg:#15171b;
   --h1-bg:linear-gradient(180deg,#f6f7f9 10%,#9aa0aa); --h1-weight:400; --h1-case:uppercase; --h1-track:.06em; --h1-size:clamp(36px,7vw,64px);
@@ -93,7 +93,7 @@ html[data-theme="dusk"]{
   --accent:#9fb7d8; --ok:#7fd0a4; --err:#ff7a70;
   --chart-line:#c9d6ea; --chart-w:1.4; --chart-a:#9fb7d8; --area-op:.14; --hi:#fff; --lo:#6f86a8; --last:#9fb7d8; --grid:#16202f; --grid-dash:none; --base:#2d3a52;
   --bar:#9fb7d8; --bar-track:#172033; --bar-r:0;
-  --tab-pad:8px 12px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:#9fb7d8; --tab-case:uppercase; --tab-track:.18em; --tab-size:11px;
+  --tab-pad:8px 12px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:var(--accent); --tab-case:uppercase; --tab-track:.18em; --tab-size:11px;
   --btn-bg:transparent; --btn-border:#26324a; --btn-r:4px; --chip-r:4px;
   --menu-bg:#0e1522; --tip-bg:#0e1522;
   --h1-bg:linear-gradient(180deg,#f1f5fb 10%,#8fa6c6); --h1-weight:400; --h1-case:uppercase; --h1-track:.06em; --h1-size:clamp(34px,6.5vw,60px);
@@ -119,4 +119,64 @@ html[data-theme="carbon"]{
   --h1-bg:linear-gradient(var(--text),var(--text)); --h1-weight:500; --h1-case:uppercase; --h1-track:.04em; --h1-size:clamp(26px,4.5vw,38px);
   --hw-case:#0a0b0d; --hw-part:#14161a; --hw-stroke:#2c3038; --hw-dark:#050607;
   --sw1:#0f1013; --sw2:#5aa9ff;
+}
+
+html[data-theme="ember"]{
+  --live:#d99874;
+  color-scheme:dark;
+  --bg:#0a0807; --glow:radial-gradient(900px 420px at 88% -14%,#1a120d,transparent 70%);
+  --panel:#110e0c; --panel-border:#241d18; --panel-hl:linear-gradient(90deg,transparent,#b98466 50%,transparent); --panel-shadow:none;
+  --kpi-bg:transparent; --radius:3px; --radius-sm:3px; --gap:12px; --pad:18px; --fs:14px;
+  --font-ui:'Barlow',system-ui,sans-serif; --font-num:'IBM Plex Mono',ui-monospace,monospace;
+  --lbl-case:uppercase; --lbl-track:.2em; --lbl-size:11px; --ttl-size:11px; --ttl-weight:500; --ttl-case:uppercase; --ttl-track:.2em;
+  --text:#ece6e1; --dim:#968c85; --faint:#5e5650; --line:#221c18; --rule:solid;
+  --accent:#c98a67; --ok:#8fd3a6; --err:#ff6b61;
+  --chart-line:#e2d3c8; --chart-w:1.4; --chart-a:#c98a67; --area-op:.12; --hi:#fff; --lo:#8a6a56; --last:#d99874; --grid:#1a1512; --grid-dash:none; --base:#40362f;
+  --bar:#c98a67; --bar-track:#1d1713; --bar-r:0;
+  --tab-pad:8px 12px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:var(--accent); --tab-case:uppercase; --tab-track:.2em; --tab-size:11px;
+  --btn-bg:transparent; --btn-border:#30261f; --btn-r:2px; --chip-r:2px;
+  --menu-bg:#130f0d; --tip-bg:#17120f;
+  --h1-bg:linear-gradient(180deg,#f7ece4 10%,#b98466); --h1-weight:400; --h1-case:uppercase; --h1-track:.06em; --h1-size:clamp(36px,7vw,64px);
+  --hw-case:#0c0a09; --hw-part:#17120f; --hw-stroke:#40362f; --hw-dark:#080605;
+  --sw1:#110e0c; --sw2:#c98a67;
+}
+
+html[data-theme="paper"]{
+  --live:#8c2f39;
+  color-scheme:light;
+  --bg:#f1eee6; --glow:none;
+  --panel:#fbf9f4; --panel-border:#ddd6c8; --panel-hl:none; --panel-shadow:0 1px 0 rgba(60,50,30,.04);
+  --kpi-bg:transparent; --radius:3px; --radius-sm:3px; --gap:14px; --pad:20px; --fs:14px;
+  --font-ui:'Inter',system-ui,sans-serif; --font-num:'IBM Plex Mono',ui-monospace,monospace; --font-head:'Newsreader',Georgia,serif;
+  --lbl-case:none; --lbl-track:0; --lbl-size:12px; --ttl-size:17px; --ttl-weight:500; --ttl-case:none; --ttl-track:0;
+  --text:#1c1b19; --dim:#6b655b; --faint:#9c9588; --line:#e3ddd0; --rule:solid;
+  --accent:#8c2f39; --ok:#2f7d4f; --err:#b3261e;
+  --chart-line:#1c1b19; --chart-w:1.5; --chart-a:#1c1b19; --area-op:.06; --hi:#1c1b19; --lo:#8c2f39; --last:#8c2f39; --grid:#e8e2d5; --grid-dash:none; --base:#b9b1a1;
+  --bar:#1c1b19; --bar-track:#e3ddd0; --bar-r:0;
+  --tab-pad:7px 13px; --tab-radius:0; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:transparent; --tab-on-fg:var(--text); --tab-on-border:#1c1b19; --tab-case:none; --tab-track:0; --tab-size:13px;
+  --btn-bg:transparent; --btn-border:#cfc7b6; --btn-r:2px; --chip-r:2px;
+  --menu-bg:#fbf9f4; --tip-bg:#fbf9f4;
+  --h1-bg:linear-gradient(var(--text),var(--text)); --h1-weight:500; --h1-case:none; --h1-track:-.02em; --h1-size:clamp(38px,6.5vw,64px);
+  --hw-case:#ebe6d9; --hw-part:#dcd5c4; --hw-stroke:#8f877a; --hw-dark:#2a2824;
+  --sw1:#fbf9f4; --sw2:#8c2f39;
+}
+
+html[data-theme="signal"]{
+  --live:#3ddc84;
+  color-scheme:dark;
+  --bg:#040706; --glow:none;
+  --panel:#080d0b; --panel-border:#14231c; --panel-hl:linear-gradient(90deg,transparent,#3ddc84 50%,transparent); --panel-shadow:none;
+  --kpi-bg:transparent; --radius:3px; --radius-sm:3px; --gap:10px; --pad:16px; --fs:13.5px;
+  --font-ui:'IBM Plex Sans',system-ui,sans-serif; --font-num:'IBM Plex Mono',ui-monospace,monospace;
+  --lbl-case:uppercase; --lbl-track:.14em; --lbl-size:10.5px; --ttl-size:10.5px; --ttl-weight:500; --ttl-case:uppercase; --ttl-track:.16em;
+  --text:#dcebe3; --dim:#7f968b; --faint:#4b5e55; --line:#13201a; --rule:solid;
+  --accent:#3ddc84; --ok:#3ddc84; --err:#ff5147;
+  --chart-line:#3ddc84; --chart-w:1.4; --chart-a:#3ddc84; --area-op:.14; --hi:#fff; --lo:#4b5e55; --last:#fff; --grid:#0f1a15; --grid-dash:none; --base:#24382e;
+  --bar:#3ddc84; --bar-track:#12201a; --bar-r:0;
+  --tab-pad:7px 11px; --tab-radius:2px; --tab-bg:transparent; --tab-fg:var(--dim); --tab-on-bg:#0d1612; --tab-on-fg:#fff; --tab-on-border:var(--accent); --tab-case:uppercase; --tab-track:.14em; --tab-size:11px;
+  --btn-bg:transparent; --btn-border:#1e3328; --btn-r:2px; --chip-r:2px;
+  --menu-bg:#09100d; --tip-bg:#0b1310;
+  --h1-bg:linear-gradient(var(--text),var(--text)); --h1-weight:500; --h1-case:uppercase; --h1-track:.05em; --h1-size:clamp(30px,5.5vw,48px);
+  --hw-case:#060a08; --hw-part:#0d1511; --hw-stroke:#24382e; --hw-dark:#030504;
+  --sw1:#080d0b; --sw2:#3ddc84;
 }
