@@ -229,7 +229,7 @@
   function mount3d() {
     const host = $('#hw3d'); if (!host) return;
     const tok = ++hwTok;
-    import('./hw3d.js').then(m => {
+    import('./hw3d.js?v=4').then(m => {
       if (tok !== hwTok || !$('#hw3d')) return;
       hw3d = m.mountHW(host, { names: PARTNAMES, getSel: () => hwSel, onSelect: selectPart });
       if (!hw3d.failed && hwEx) hw3d.explode(true);
