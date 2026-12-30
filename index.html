@@ -3,25 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>AXIOM previews</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#07080a;color:#e8eaee;font-family:system-ui,sans-serif;padding:32px 16px}
-.w{max-width:640px;margin:0 auto}
-h1{font-weight:400;font-size:20px;letter-spacing:.2em;text-transform:uppercase;margin-bottom:6px}
-p{color:#8d949f;font-size:14px;margin-bottom:24px}
-a.c{display:block;border:1px solid #1f2227;border-top-color:#4a4f57;padding:16px;margin-bottom:12px;color:inherit;text-decoration:none}
-a.c:hover{border-color:#6b7078}
-b{font-weight:500;display:block;margin-bottom:4px}
-span{color:#8d949f;font-size:13px}
+body{background:#07080a;color:#e8eaee;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:48px 20px}
+.w{max-width:760px;margin:0 auto}
+.eb{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#8d949f;margin-bottom:12px}
+h1{font-weight:400;font-size:clamp(28px,6vw,44px);letter-spacing:.06em;text-transform:uppercase;line-height:1;margin-bottom:12px}
+p{color:#8d949f;font-size:15px;line-height:1.5;margin-bottom:32px;max-width:52ch}
+.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+a.c{display:block;border:1px solid #1d2025;border-radius:4px;overflow:hidden;color:inherit;text-decoration:none;background:#0d0e11;transition:border-color .15s,transform .2s cubic-bezier(.23,1,.32,1)}
+a.c:hover{border-color:#5a5f68;transform:translateY(-2px)}
+.pv{height:120px;padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-content:start}
+.pv i{display:block;height:34px}
+.pv b{display:block;grid-column:span 3;height:54px}.pv u{display:block;grid-column:span 1;height:54px}
+.s .pv{background:#07080a}.s .pv i,.s .pv b,.s .pv u{background:#0d0e11;border:1px solid #2b2f36}
+.gl .pv{background:#0c0c0c}.gl .pv i{background:#1d1d1d;border-radius:8px}.gl .pv b,.gl .pv u{background:#1b1b1b;border-radius:10px}
+.t{padding:16px;border-top:1px solid #1d2025}
+.t strong{display:block;font-weight:500;margin-bottom:4px}
+.t span{font-size:13px;color:#8d949f;line-height:1.4}
+.f{margin-top:28px;font-size:12px;color:#5a5f68}
 </style>
 </head>
 <body>
 <div class="w">
+<div class="eb">ldiazbusquets / axiom-preview</div>
 <h1>AXIOM previews</h1>
-<p>Static design previews with sample values. Add a new file per idea.</p>
-<a class="c" href="steel.html"><b>Steel</b><span>Black and graphite, restrained steel accents, sharp edges.</span></a>
-<a class="c" href="glass.html"><b>Glass</b><span>Parallax / LDB style: rounded dark cards, one silver-blue accent.</span></a>
+<p>Static design previews of the AXIOM-01 homelab dashboard. Every number is a sample, and the hardware list is the planned build.</p>
+<div class="g">
+<a class="c s" href="steel.html"><div class="pv"><i></i><i></i><i></i><i></i><b></b><u></u></div><div class="t"><strong>Steel</strong><span>Black and graphite, sharp edges, restrained steel accents, mono numerals.</span></div></a>
+<a class="c gl" href="glass.html"><div class="pv"><i></i><i></i><i></i><i></i><b></b><u></u></div><div class="t"><strong>Glass</strong><span>Parallax / LDB style: rounded dark cards, pill tabs, one silver-blue accent.</span></div></a>
+</div>
+<div class="f">Five workspaces each: Overview, Compute, AI Lab, Finance Lab, Network.</div>
 </div>
 </body>
 </html>
