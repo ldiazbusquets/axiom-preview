@@ -186,8 +186,6 @@ h1{font-weight:var(--h1-weight);font-size:var(--h1-size);letter-spacing:var(--h1
 .still *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.panel,.bar i,.core .cage,.toast{animation:none}.hx.active .b,.ld.active .coil{animation:none}}
 
-:root{--live:#59dfff}
-html[data-theme="titanium"]{--live:#0b86ad}
 .panel .empty{display:grid;gap:8px;justify-items:start;padding:6px 0 4px}
 .panel .empty b{font-weight:500}
 .panel .empty p{color:var(--dim);font-size:calc(var(--fs) - 1px)}

@@ -141,7 +141,7 @@
       g('cooler', 'CPU cooler', '<rect class="hw-part" x="64" y="42" width="112" height="104" rx="6"/>' + fan(120, 92, 36) + '<text class="hw-lbl" x="70" y="138">NH-D12L</text>') +
       g('cpu', 'Processor', '<rect class="hw-part" x="94" y="152" width="52" height="26" rx="3"/><text class="hw-lbl" x="104" y="169">CPU</text>') +
       g('ram', 'Memory', [0, 1, 2, 3].map(i => '<rect class="hw-part" x="' + (194 + i * 15) + '" y="42" width="11" height="92" rx="2"/>').join('') + '<text class="hw-lbl" x="196" y="150">RAM</text>') +
-      g('ssd', 'Storage slot, empty', '<rect class="hw-empty" x="190" y="160" width="62" height="14" rx="2"/><text class="hw-lbl" x="190" y="190">M.2 empty</text>') +
+      g('ssd', 'Storage slot, empty', '<rect x="184" y="154" width="76" height="42" fill="transparent"/><rect class="hw-empty" x="190" y="160" width="62" height="14" rx="2"/><text class="hw-lbl" x="190" y="190">M.2 empty</text>') +
       g('gpu', 'Graphics card', '<rect class="hw-part" x="44" y="202" width="308" height="48" rx="5"/>' + fan(98, 226, 19) + fan(198, 226, 19) + fan(298, 226, 19) + '<text class="hw-lbl" x="48" y="198">RTX 2080</text>') +
       g('psu', 'Power supply', '<rect class="hw-part" x="392" y="26" width="184" height="88" rx="5"/><text class="hw-lbl" x="404" y="48">SF750</text>') +
       g('fans', 'Case fans', fan(442, 200, 40) + fan(530, 200, 40) + '<text class="hw-lbl" x="442" y="262">LL120 \u00d7 2</text>') +
@@ -210,7 +210,7 @@
 
     function readColors() {
       const cs = getComputedStyle(root);
-      colors = { base: cs.getPropertyValue('--text').trim() || '#fff', live: cs.getPropertyValue('--live').trim() || '#59dfff' };
+      colors = { base: cs.getPropertyValue('--dim').trim() || '#999', live: cs.getPropertyValue('--live').trim() || '#fff' };
     }
     function size() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -260,11 +260,12 @@
         const y2 = p.y * ct - z1 * stt, z2 = p.y * stt + z1 * ct;
         const k = 1 + scatter * p.j;
         const depth = (z2 + 1) / 2;
-        let a = 0.22 + depth * 0.78, live = p.c !== null;
+        let a = 0.2 + depth * 0.7, live = p.c !== null;
+        if (live) a = Math.max(a, 0.7);
         if (live) { const age = now - p.c; if (age < 0.5) a *= 0.45 + 0.55 * Math.abs(Math.sin(age * 55 + p.j * 9)); }
         ctx.globalAlpha = a;
         ctx.fillStyle = live ? colors.live : colors.base;
-        ctx.beginPath(); ctx.arc(cx + x1 * R * k, cy + y2 * R * k, (0.7 + depth * 1.1) * p.s, 0, 6.2832); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + x1 * R * k, cy + y2 * R * k, (0.7 + depth * 1.1) * p.s * (live ? 1.2 : 1), 0, 6.2832); ctx.fill();
       }
       if (flash > 0.02) {
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, H) * 0.3);
