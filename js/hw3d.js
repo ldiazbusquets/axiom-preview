@@ -7,7 +7,7 @@ export function mountHW(host, opts) {
   const frame = document.createElement('iframe');
   frame.className = 'hw3d-frame'; frame.title = 'AXIOM-01 3D model'; frame.loading = 'eager';
   frame.setAttribute('allowtransparency', 'true');
-  frame.src = 'model/axiom-01.html?embed=1&v=7';
+  frame.src = 'model/axiom-01.html?embed=1&v=9';
   const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Drag to orbit · scroll to zoom · click a part';
   host.appendChild(frame); host.appendChild(hint);
 
