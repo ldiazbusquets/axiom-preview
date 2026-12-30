@@ -96,61 +96,75 @@ export function mountHW(host, opts) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 60), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0 }));
   const grid = new THREE.GridHelper(110, 22, 0x888888, 0x888888); grid.position.y = -CASE.y / 2 - 3; grid.material.transparent = true; grid.material.opacity = 0.14; scene.add(grid);
 
-  /* motherboard plate at the back (z negative) */
-  const BZ = -CASE.z / 2 + 1.6;
+  /* Layout follows the real B4 interior: board vertical on the back tray (I/O to the rear, left),
+     SFX PSU top right with its fan facing the open side, GPU flat on the floor side with fans down,
+     three LL120 intake fans underneath and two slim exhaust fans on top. Units: cm, origin at case centre. */
+  const BX = -8.1, BY = 0.2, BZ = -7.4;     /* board centre; PCB front face at BZ + 0.12 */
+  const PF = BZ + 0.12;
   let g = grp('board');
-  addBox(g, 24.4, 24.4, 0.4, -8, 0, BZ, 'deep', 'board');
-  [[-3.5, 3.5], [-3.5, -2.2], [-12.5, 8.5]].forEach(([x, y]) => addBox(g, 1.8, 1.2, 0.5, x, y, BZ + 0.4, 'body', 'board'));
-  addBox(g, 4.8, 4.2, 0.9, -2.2, 9.5, BZ + 0.6, 'body', 'board');   /* VRM block */
-  addBox(g, 4, 4, 0.9, 1.6, -6.5, BZ + 0.6, 'body', 'board');       /* chipset heatsink */
+  addBox(g, 24.4, 24.4, 0.24, BX, BY, BZ, 'deep', 'board');
+  addBox(g, 5.6, 17.4, 2.4, BX - 10.2, BY + 8.4, PF + 1.2, 'body', 'board');     /* I/O armor */
+  addBox(g, 2.6, 9.6, 2.2, BX - 6.0, BY + 5.2, PF + 1.1, 'body', 'board');       /* left VRM sink */
+  addBox(g, 8.2, 2.4, 2.2, BX - 0.3, BY + 10.9, PF + 1.1, 'body', 'board');      /* top VRM sink */
+  addBox(g, 4.6, 4.4, 1.1, BX + 7.8, BY - 6.5, PF + 0.55, 'body', 'board');      /* chipset heatsink */
+  addBox(g, 9.1, 0.84, 1.1, BX - 6.05, BY - 3.4, PF + 0.55, 'body', 'board');    /* PCIe x16 slot */
+  addBox(g, 1.5, 5.2, 0.8, BX + 11.2, BY + 7.6, PF + 0.4, 'body', 'board');      /* 24-pin */
 
   /* CPU under the cooler */
   g = grp('cpu'); g.userData.ex.set(0, 0, 9);
-  addBox(g, 3.7, 3.7, 0.5, -9.5, 3.5, BZ + 0.5, 'body', 'cpu');
-  addBox(g, 6.2, 6.2, 0.35, -9.5, 3.5, BZ + 0.25, 'deep', 'cpu');
+  addBox(g, 3.7, 3.7, 0.5, BX, BY + 4.3, PF + 0.3, 'body', 'cpu');
+  addBox(g, 5.0, 5.0, 0.3, BX, BY + 4.3, PF + 0.15, 'deep', 'cpu');
 
-  /* cooler: two towers, a fan between them */
+  /* cooler: NH-D12L, 125 wide, towers either side of one fan, heatpipes toward the viewer */
   g = grp('cooler'); g.userData.ex.set(0, 0, 16);
-  const cz = BZ + 0.4 + 7.25;
-  addBox(g, 12.5, 3.4, 14.5, -9.5, 7.6, cz, 'body', 'cooler');
-  addBox(g, 12.5, 3.4, 14.5, -9.5, -0.6, cz, 'body', 'cooler');
-  addCyl(g, 0.9, 4.4, 'y', -9.5, 3.5, BZ + 0.4 + 1.4, 'deep', 'cooler');
-  const cfan = fanRing(g, 5.6, 'y', -9.5, 3.5, cz + 0.2, 'cooler'); spinners.push({ o: cfan, axis: 'y', s: 4 });
+  const cy = BY + 4.3;
+  addBox(g, 5.0, 12.5, 9.9, BX - 4.65, cy, -2.4 + 4.95, 'body', 'cooler');        /* rear tower */
+  addBox(g, 3.55, 12.5, 9.9, BX + 3.07, cy, -2.4 + 4.95, 'body', 'cooler');       /* front tower */
+  addBox(g, 4.0, 4.2, 0.9, BX, cy, PF + 0.55, 'deep', 'cooler');                  /* base block */
+  const cfan = fanRing(g, 6, 'x', BX, cy, 1.95, 'cooler'); spinners.push({ o: cfan, axis: 'x', s: 4 });
 
-  /* memory: four DIMMs */
-  g = grp('ram'); g.userData.ex.set(0, 8, 8);
+  /* memory: four Vengeance RGB Pro sticks */
+  g = grp('ram'); g.userData.ex.set(0, 6, 8);
   for (let i = 0; i < 4; i++) {
-    addBox(g, 0.9, 13.3, 4.8, -2.4 + i * 1.3, 4, BZ + 0.2 + 2.6, 'body', 'ram');
-    addBox(g, 1.0, 11, 0.5, -2.4 + i * 1.3, 4, BZ + 0.2 + 5.2, 'deep', 'ram');
+    const x = BX + 6.1 + 1.26 + (i - 1.5) * 0.84;
+    addBox(g, 0.76, 13.3, 5.1, x, BY + 4.65, PF + 0.4 + 2.55, 'body', 'ram');
+    addBox(g, 0.8, 11.6, 0.4, x, BY + 4.65, PF + 0.4 + 5.2, 'deep', 'ram');
   }
 
-  /* graphics card, fan side towards the viewer */
-  g = grp('gpu'); g.userData.ex.set(0, -9, 10);
-  const gz = BZ + 0.4 + 2.9;
-  addBox(g, 30, 6.4, 5.4, -4, -8.4, gz, 'body', 'gpu');
-  addBox(g, 31, 6.8, 0.6, -4, -8.4, gz + 2.8, 'deep', 'gpu');
-  [-11, -4, 3].forEach(x => { const f = fanRing(g, 2.55, 'z', x, -8.4, gz + 3.15, 'gpu'); spinners.push({ o: f, axis: 'z', s: 3 }); });
-  addBox(g, 1.2, 6.4, 6, 12, -8.4, gz, 'deep', 'gpu');
+  /* graphics card: flat above the intake fans, backplate up, its three fans facing down */
+  g = grp('gpu'); g.userData.ex.set(0, -4, 12);
+  const gx0 = -19.8, gy = -5.55, gz = 0.45;
+  addBox(g, 29.9, 5.3, 13.2, gx0 + 14.95, gy, gz, 'body', 'gpu');
+  addBox(g, 28.2, 0.25, 11.7, gx0 + 15.4, gy + 2.7, gz - 0.4, 'deep', 'gpu');
+  addBox(g, 0.15, 6.2, 12, gx0 - 0.05, gy - 0.4, gz, 'deep', 'gpu');
+  [5.1, 15, 24.8].forEach(x => { const f = fanRing(g, 4.6, 'y', gx0 + x, gy - 2.68, 0.25, 'gpu'); spinners.push({ o: f, axis: 'y', s: 3 }); });
 
-  /* power supply, SFX */
-  g = grp('psu'); g.userData.ex.set(8, 8, 0);
-  addBox(g, 12.5, 6.3, 10, 13.4, 10.2, -2.5, 'body', 'psu');
-  addBox(g, 11, 0.4, 8.6, 13.4, 13.45, -2.5, 'deep', 'psu');
+  /* power supply, SFX, fan facing the open side */
+  g = grp('psu'); g.userData.ex.set(8, 6, 0);
+  addBox(g, 12.5, 10, 6.35, 12.85, 5.4, -4.0, 'body', 'psu');
+  addBox(g, 11.4, 0.2, 5.4, 12.85, 10.45, -4.0, 'deep', 'psu');
+  const pf = fanRing(g, 4.6, 'z', 12.85, 5.4, -0.75, 'psu'); spinners.push({ o: pf, axis: 'z', s: 3 });
 
-  /* case fans on the right wall */
-  g = grp('fans'); g.userData.ex.set(10, 0, 0);
-  [-7, 6.6].forEach(y => {
-    addBox(g, 2.5, 12, 12, 19.3, y, 0, 'body', 'fans');
-    const f = fanRing(g, 5.6, 'x', 17.9, y, 0, 'fans'); spinners.push({ o: f, axis: 'x', s: 3.4 });
+  /* case fans: three LL120 intake along the floor, two slim exhaust on top */
+  g = grp('fans'); g.userData.ex.set(0, -8, 0);
+  [-12, 0, 12].forEach(x => {
+    addBox(g, 12, 2.5, 12, x, -12.85, 0, 'body', 'fans');
+    const f = fanRing(g, 5.6, 'y', x, -12.85, 0, 'fans'); spinners.push({ o: f, axis: 'y', s: 3.4 });
+  });
+  g = grp('fansTop'); g.userData.ex.set(0, 8, 0);
+  [-11, 1].forEach(x => {
+    addBox(g, 12, 1.5, 12, x, 13.0, 0, 'body', 'fans');
+    const f = fanRing(g, 5.6, 'y', x, 13.0, 0, 'fans'); spinners.push({ o: f, axis: 'y', s: 3.4 });
   });
 
   /* empty M.2 slot: dashed marker only */
   g = grp('ssd'); g.userData.ex.set(0, 0, 6);
   {
-    const pts = [[-1.2, -2.2], [6.8, -2.2], [6.8, -0.4], [-1.2, -0.4], [-1.2, -2.2]].map(p => new THREE.Vector3(p[0], p[1] - 1.4, BZ + 0.5));
+    const mx = BX - 2.8, my = BY - 4.8;
+    const pts = [[-1.1, -3], [1.1, -3], [1.1, 3], [-1.1, 3], [-1.1, -3]].map(p => new THREE.Vector3(mx + p[0], my + p[1], PF + 0.05));
     const lg = new THREE.BufferGeometry().setFromPoints(pts);
     const dl = new THREE.Line(lg, new THREE.LineDashedMaterial({ dashSize: 0.5, gapSize: 0.35 })); dl.computeLineDistances(); g.add(dl); edges.push({ ln: dl, role: 'accent', id: 'ssd' });
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(9, 2.8, 1.4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.set(2.8, -3.2, BZ + 0.8); hit.userData.part = 'ssd'; g.add(hit); pickables.push(hit);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7, 1.4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.set(mx, my, PF + 0.7); hit.userData.part = 'ssd'; g.add(hit); pickables.push(hit);
   }
 
   /* ---------- colour application ---------- */
@@ -169,7 +183,7 @@ export function mountHW(host, opts) {
   function style() {
     const acc = new THREE.Color(C.accent);
     Object.keys(parts).forEach(id => {
-      const isSel = id === sel, isHover = id === hover;
+      const pid = id === 'fansTop' ? 'fans' : id, isSel = pid === sel, isHover = pid === hover;
       parts[id].traverse(o => {
         if (o.isMesh && o.material && o.material.emissive) {
           o.material.emissive.copy(acc);

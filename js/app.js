@@ -189,8 +189,8 @@
       load: () => T.psu / 750 * 100, rows: () => [['Draw', T.psu + ' W'], ['Capacity', '750 W'], ['Headroom', (750 - T.psu) + ' W']] },
     { id: 'ssd', name: 'Storage', full: 'M.2 NVMe slot', status: 'Deferred', spec: 'No drive yet. A 2TB SSD is on hold.',
       rows: () => [['Installed', 'None'], ['Free M.2 slots', '2']] },
-    { id: 'fans', name: 'Case fans', full: 'Corsair LL120 \u00d7 2', status: 'Owned', spec: '120 mm · slim case fans',
-      rows: () => [['Speed', T.fan.toFixed(0) + ' rpm'], ['Count', '2']] }
+    { id: 'fans', name: 'Case fans', full: 'Corsair LL120 RGB \u00d7 3', status: 'Owned', spec: '120 mm · bottom intake · 2 slim fans on top',
+      rows: () => [['Speed', T.fan.toFixed(0) + ' rpm'], ['Intake (bottom)', '3 \u00d7 LL120'], ['Exhaust (top)', '2 \u00d7 slim 120 mm']] }
   ];
 
   function hwSVG() {
@@ -198,14 +198,14 @@
     const fan = (cx, cy, r) => '<circle class="hw-fan" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/><circle class="hw-ring" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.66) + '"/><circle class="hw-hub" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.16) + '"/>';
     return '<svg viewBox="0 0 600 300" role="group" aria-label="AXIOM-01 internal layout, side view">' +
       '<rect class="hw-case" x="8" y="8" width="584" height="284" rx="10"/>' +
-      g('board', 'Motherboard', '<rect class="hw-part" x="28" y="26" width="236" height="232" rx="4" style="fill:var(--hw-case)"/><text class="hw-lbl" x="36" y="274">Motherboard</text>') +
+      g('board', 'Motherboard', '<rect class="hw-part" x="28" y="26" width="236" height="232" rx="4" style="fill:var(--hw-case)"/><text class="hw-lbl" x="36" y="40">Motherboard</text>') +
       g('cooler', 'CPU cooler', '<rect class="hw-part" x="64" y="42" width="112" height="104" rx="6"/>' + fan(120, 92, 36) + '<text class="hw-lbl" x="70" y="138">NH-D12L</text>') +
       g('cpu', 'Processor', '<rect class="hw-part" x="94" y="152" width="52" height="26" rx="3"/><text class="hw-lbl" x="104" y="169">CPU</text>') +
       g('ram', 'Memory', [0, 1, 2, 3].map(i => '<rect class="hw-part" x="' + (194 + i * 15) + '" y="42" width="11" height="92" rx="2"/>').join('') + '<text class="hw-lbl" x="196" y="150">RAM</text>') +
       g('ssd', 'Storage slot, empty', '<rect x="184" y="154" width="76" height="42" fill="transparent"/><rect class="hw-empty" x="190" y="160" width="62" height="14" rx="2"/><text class="hw-lbl" x="190" y="190">M.2 empty</text>') +
-      g('gpu', 'Graphics card', '<rect class="hw-part" x="44" y="202" width="308" height="48" rx="5"/>' + fan(98, 226, 19) + fan(198, 226, 19) + fan(298, 226, 19) + '<text class="hw-lbl" x="48" y="198">RTX 2080</text>') +
+      g('gpu', 'Graphics card', '<rect class="hw-part" x="44" y="190" width="308" height="36" rx="5"/>' + fan(98, 208, 13) + fan(198, 208, 13) + fan(298, 208, 13) + '<text class="hw-lbl" x="48" y="186">RTX 2080</text>') +
       g('psu', 'Power supply', '<rect class="hw-part" x="392" y="26" width="184" height="88" rx="5"/><text class="hw-lbl" x="404" y="48">SF750</text>') +
-      g('fans', 'Case fans', fan(442, 200, 40) + fan(530, 200, 40) + '<text class="hw-lbl" x="442" y="262">LL120 \u00d7 2</text>') +
+      g('fans', 'Case fans', fan(96, 262, 24) + fan(196, 262, 24) + fan(296, 262, 24) + '<rect class="hw-part" x="110" y="12" width="110" height="9" rx="2"/><rect class="hw-part" x="236" y="12" width="110" height="9" rx="2"/><text class="hw-lbl" x="330" y="280">LL120 \u00d7 3</text>') +
       '</svg>';
   }
 
@@ -405,7 +405,7 @@
       kpi({ lb: 'GPU temp', val: 61, unit: '°C', pct: 61, key: 'gtemp', sub: 'RTX 2080' }),
       kpi({ lb: 'VRAM', val: 2.9, dec: 1, unit: 'of 8 GB', pct: 36, key: 'vram', sub: 'qwen2.5:7b loaded' }),
       panel({ span: 'c8', title: 'Hardware', cls: 'hw', right: hwBar(), body: (hwMode === '3d' ? '<div class="hw3d" id="hw3d"></div>' : hwSVG()) + '<div class="hwd" id="hwDetail">' + hwDetail() + '</div>' }),
-      panel({ span: 'c4', title: 'Parts', body: plist() + '<div class="lb" style="margin:4px 0 10px">Case</div>' + spec([['Model', 'Lian Li B4-mATX'], ['Size', '420 \u00d7 191 \u00d7 288 mm'], ['Volume', 'About 23 L'], ['GPU limit', '358 mm'], ['Cooler limit', '162 mm']]) }),
+      panel({ span: 'c4', title: 'Parts', body: plist() + '<div class="lb" style="margin:4px 0 10px">Case</div>' + spec([['Model', 'Lian Li B4-mATX'], ['Size', '420 \u00d7 191 \u00d7 288 mm'], ['Volume', 'About 21.3 L'], ['GPU limit', '358 mm'], ['Cooler limit', '162 mm']]) }),
       panel({ span: 'c6', title: 'CPU cores', data: 1, src: 'the host', body: meter(D.cores.map((v, i) => ['Core ' + i, v, v + ' %'])) }),
       chartPanel({ span: 'c6', title: 'CPU load', key: 'cpu', h: 220 }),
       panel({ span: 'c12', title: 'Virtual machines', data: 1, src: 'Proxmox', body: table([{ h: 'Name' }, { h: 'Role' }, { h: 'CPU', n: 1 }, { h: 'Memory', n: 1 }, { h: 'GPU' }, { h: 'State', r: 1 }], D.vms.map(v => [v.name, '<span style="color:var(--dim)">' + v.role + '</span>', v.cpu, v.mem, v.gpu, st(v.state, v.text)])) })
