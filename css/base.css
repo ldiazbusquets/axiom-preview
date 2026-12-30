@@ -285,30 +285,16 @@ body.sb-lock{overflow:hidden}
 .standby.show{opacity:1}
 .standby.leaving{opacity:0;transition:opacity .7s ease .25s}
 .standby[hidden]{display:none}
-#rain{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease}
-.standby.rain #rain{opacity:1}
-.sb-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 46% 44% at 50% 50%,color-mix(in srgb,var(--bg) 92%,transparent) 0,color-mix(in srgb,var(--bg) 70%,transparent) 55%,transparent 100%),radial-gradient(ellipse at 50% 50%,transparent 55%,var(--bg) 120%)}
 .sb-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-align:center;transition:transform 4s ease-in-out}
-.sb-core{position:relative;width:clamp(120px,18vw,176px);aspect-ratio:1;color:var(--live);display:grid;place-items:center;transform-origin:center;transition:transform 1.1s cubic-bezier(.23,1,.32,1),opacity .6s}
+.sb-core{position:relative;width:clamp(72px,9vw,96px);aspect-ratio:1;color:var(--live);display:grid;place-items:center;transform-origin:center;transition:transform 1.1s cubic-bezier(.23,1,.32,1),opacity .6s}
 .sb-core.snap{transition:none}
-.sb-core svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--live) 55%,transparent));animation:breathe 2.5s ease-in-out infinite}
-.sb-core .ring{position:absolute;inset:0;border-radius:50%;border:1px solid var(--live);opacity:0;animation:ringp 2.5s ease-out infinite}
-.sb-core .r2{animation-delay:.83s}.sb-core .r3{animation-delay:1.66s}
+.sb-core svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--live) 30%,transparent))}
 @keyframes breathe{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.045);opacity:1}}
 @keyframes ringp{0%{transform:scale(.7);opacity:.5}100%{transform:scale(2.3);opacity:0}}
-.sb-read{margin-top:34px;opacity:0;transform:translateY(8px);transition:opacity 1s ease,transform 1s cubic-bezier(.23,1,.32,1)}
+.sb-read{margin-top:40px;display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateY(8px);transition:opacity 1s ease,transform 1s cubic-bezier(.23,1,.32,1)}
 .standby.ready .sb-read{opacity:1;transform:none}
-.sb-name{font-family:var(--font-head);font-weight:var(--h1-weight);font-size:clamp(26px,4.6vw,44px);letter-spacing:.14em;text-transform:uppercase}
-.sb-state{margin-top:10px;font-family:var(--font-num);font-size:12px;letter-spacing:.34em;color:var(--live);animation:breathe 2.5s ease-in-out infinite}
-.sb-clock{margin-top:34px;font-family:var(--font-num);font-weight:300;font-size:clamp(44px,8vw,84px);letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1}
-.sb-date{margin-top:8px;font-size:13px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
-.sb-line{margin-top:26px;font-family:var(--font-num);font-size:11px;color:var(--faint);letter-spacing:.08em;min-height:16px}
-.sb-line b{font-weight:400;color:var(--err)}
-.sb-wake{position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:11px;color:var(--faint);letter-spacing:.2em;text-transform:uppercase;opacity:0;transition:opacity 1s ease 2.4s}
 .standby.ready .sb-wake{opacity:.8}
 .standby.attn .sb-core{color:var(--err)}
-.standby.attn .sb-core .ring{border-color:var(--err)}
-.standby.attn .sb-state{color:var(--err)}
 body.sb-on .coreBtn{visibility:hidden}
 
 body.sb-imp .panel,body.sb-imp .hero,body.sb-imp .tabs,body.sb-imp .tools,body.sb-imp .foot,body.sb-imp .brand a{animation:none;transform:translate(var(--dx,0),var(--dy,0)) scale(.04);opacity:0;pointer-events:none;transition:transform .8s cubic-bezier(.7,0,.84,0) var(--d,0ms),opacity .6s ease-in calc(var(--d,0ms) + .15s)}
@@ -337,24 +323,36 @@ body.drawer-open .toasts{right:416px}
 @keyframes cubein{from{opacity:0;transform:scale(.6) rotate(-30deg)}to{opacity:1;transform:none}}
 @keyframes wmshine{0%,70%{background-position:200% 0}100%{background-position:-100% 0}}
 
-/* LADON: a serpent coiled around its charge */
-.agent .ico.ld{width:112px;height:112px}
+/* LADON: a shield that audits */
+.agent .ico.ld{width:96px;height:96px}
 .ld{overflow:visible}
-.ld .ld-coil,.ld .ld-orb{transform-origin:60px 60px}
-.ld .ld-coil{animation:ldbreathe 7s ease-in-out infinite}
-.ld .ld-glint{stroke-dasharray:.07 .93;stroke-dashoffset:0;opacity:.85;animation:ldglint 9s linear infinite}
-.ld .ld-gem,.ld .ld-halo{transform-box:fill-box;transform-origin:center}
-.ld .ld-gem{animation:corebeat 3.4s ease-in-out infinite}
-.ld .ld-halo{opacity:.5}
-.ld.active{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--live) 45%,transparent))}
-.ld.active .ld-coil{animation:ldtight 2.1s ease-in-out infinite}
-.ld.active .ld-glint{stroke-dasharray:.16 .84;animation:ldglint 2.1s linear infinite}
-.ld.active .ld-body{fill-opacity:.24}
-.ld.active .ld-halo{animation:ldring 1.05s ease-out infinite}
-.ld.found .ld-halo{animation:ldfound 1.3s ease-out}
-@keyframes ldbreathe{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.03) rotate(2deg)}}
-@keyframes ldtight{0%,100%{transform:scale(1) rotate(0)}45%{transform:scale(.9) rotate(-10deg)}60%{transform:scale(.9) rotate(-10deg)}}
-@keyframes ldglint{to{stroke-dashoffset:-1}}
-@keyframes ldring{0%{transform:scale(.8);opacity:.8}100%{transform:scale(3);opacity:0}}
-@keyframes ldfound{0%{transform:scale(1);opacity:.9}100%{transform:scale(5);opacity:0}}
-@media(prefers-reduced-motion:reduce){.ld .ld-coil,.ld .ld-glint,.ld .ld-gem,.ld .ld-halo{animation:none}}
+.ld .ld-bars path{opacity:.5;transition:opacity .3s}
+.ld .ld-scan{transform:translateY(22px);opacity:0}
+.ld .ld-check{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+.ld.active{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--live) 35%,transparent))}
+.ld.active .ld-scan{opacity:1;animation:ldscan 2.1s cubic-bezier(.45,0,.2,1) infinite}
+.ld.active .ld-bars path{animation:ldbar 2.1s ease-in-out infinite}
+.ld.active .ld-bars path:nth-child(2){animation-delay:.2s}.ld.active .ld-bars path:nth-child(3){animation-delay:.4s}.ld.active .ld-bars path:nth-child(4){animation-delay:.6s}
+.ld.found .ld-bars{opacity:.15}
+.ld.found .ld-check{opacity:1;animation:ldcheck .5s cubic-bezier(.23,1,.32,1) forwards}
+@keyframes ldscan{0%{transform:translateY(22px)}100%{transform:translateY(100px)}}
+@keyframes ldbar{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes ldcheck{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.ld .ld-scan,.ld .ld-bars path{animation:none!important}}
+
+/* standby: calm status screen */
+.sb-field{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 50% at 50% 42%,color-mix(in srgb,var(--live) 7%,transparent),transparent 70%)}
+.sb-clock{font-family:var(--font-num);font-weight:300;font-size:clamp(64px,11vw,120px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.sb-date{margin-top:12px;font-size:clamp(15px,1.6vw,18px);color:var(--dim)}
+.sb-name{margin-top:28px;font-size:13px;color:var(--faint);display:flex;gap:10px;align-items:center}
+.sb-name #sbState{color:var(--dim)}
+.sb-name #sbState::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:8px;vertical-align:1px}
+.standby.attn .sb-name #sbState{color:var(--err)}
+.standby.attn .sb-name #sbState::before{background:var(--err)}
+.sb-stats{margin-top:22px;display:flex;gap:clamp(20px,4vw,48px);flex-wrap:wrap;justify-content:center}
+.sb-stats div{display:flex;flex-direction:column;gap:4px;align-items:center;min-width:64px}
+.sb-stats span{font-size:12px;color:var(--faint)}
+.sb-stats b{font-family:var(--font-num);font-weight:300;font-size:20px;font-variant-numeric:tabular-nums;color:var(--text)}
+.sb-line{margin-top:20px;min-height:18px;font-size:13px;color:var(--dim)}
+.sb-line b{font-weight:400;color:var(--err)}
+.sb-wake{position:absolute;left:0;right:0;bottom:28px;text-align:center;font-size:12px;color:var(--faint);opacity:0;transition:opacity 1s ease 2.4s}
