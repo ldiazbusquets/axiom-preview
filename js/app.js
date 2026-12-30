@@ -194,18 +194,25 @@
   ];
 
   function hwSVG() {
+    /* Side view from the open side, to scale (1 mm = 1.2 px): x runs rear to front, y runs floor to roof. */
+    const S = 1.2, X = x => (8 + (x + 210) * S).toFixed(1), Y = y => (8 + (288 - y) * S).toFixed(1);
+    const R = (x1, y1, x2, y2, cls, extra) => '<rect class="' + (cls || 'hw-part') + '" x="' + X(x1) + '" y="' + Y(y2) + '" width="' + ((x2 - x1) * S).toFixed(1) + '" height="' + ((y2 - y1) * S).toFixed(1) + '" rx="2"' + (extra || '') + '/>';
+    const T = (x, y, t) => '<text class="hw-lbl" style="font-size:8.5px" x="' + X(x) + '" y="' + Y(y) + '">' + t + '</text>';
     const g = (id, label, inner) => '<g class="hw-g' + (hwSel === id ? ' sel' : '') + '" data-p="' + id + '" tabindex="0" role="button" aria-label="' + label + '">' + inner + '</g>';
     const fan = (cx, cy, r) => '<circle class="hw-fan" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/><circle class="hw-ring" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.66) + '"/><circle class="hw-hub" cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.16) + '"/>';
-    return '<svg viewBox="0 0 600 300" role="group" aria-label="AXIOM-01 internal layout, side view">' +
-      '<rect class="hw-case" x="8" y="8" width="584" height="284" rx="10"/>' +
-      g('board', 'Motherboard', '<rect class="hw-part" x="28" y="26" width="236" height="232" rx="4" style="fill:var(--hw-case)"/><text class="hw-lbl" x="36" y="40">Motherboard</text>') +
-      g('cooler', 'CPU cooler', '<rect class="hw-part" x="64" y="42" width="112" height="104" rx="6"/>' + fan(120, 92, 36) + '<text class="hw-lbl" x="70" y="138">NH-D12L</text>') +
-      g('cpu', 'Processor', '<rect class="hw-part" x="94" y="152" width="52" height="26" rx="3"/><text class="hw-lbl" x="104" y="169">CPU</text>') +
-      g('ram', 'Memory', [0, 1, 2, 3].map(i => '<rect class="hw-part" x="' + (194 + i * 15) + '" y="42" width="11" height="92" rx="2"/>').join('') + '<text class="hw-lbl" x="196" y="150">RAM</text>') +
-      g('ssd', 'Storage slot, empty', '<rect x="184" y="154" width="76" height="42" fill="transparent"/><rect class="hw-empty" x="190" y="160" width="62" height="14" rx="2"/><text class="hw-lbl" x="190" y="190">M.2 empty</text>') +
-      g('gpu', 'Graphics card', '<rect class="hw-part" x="44" y="190" width="308" height="36" rx="5"/>' + fan(98, 208, 13) + fan(198, 208, 13) + fan(298, 208, 13) + '<text class="hw-lbl" x="48" y="186">RTX 2080</text>') +
-      g('psu', 'Power supply', '<rect class="hw-part" x="392" y="26" width="184" height="88" rx="5"/><text class="hw-lbl" x="404" y="48">SF750</text>') +
-      g('fans', 'Case fans', fan(96, 262, 24) + fan(196, 262, 24) + fan(296, 262, 24) + '<rect class="hw-part" x="110" y="12" width="110" height="9" rx="2"/><rect class="hw-part" x="236" y="12" width="110" height="9" rx="2"/><text class="hw-lbl" x="330" y="280">LL120 \u00d7 3</text>') +
+    const up = (x, y1, y2) => '<path class="hw-flow" d="M' + X(x) + ',' + Y(y1) + ' L' + X(x) + ',' + Y(y2) + ' M' + (X(x) - 3.5) + ',' + (+Y(y2) + 5) + ' L' + X(x) + ',' + Y(y2) + ' L' + (+X(x) + 3.5) + ',' + (+Y(y2) + 5) + '"/>';
+    const tipsRear = [-43, -21.5, 0, 21.5, 43].map(d => '<circle class="hw-hub" cx="' + X(-116) + '" cy="' + Y(189 + d) + '" r="2"/><circle class="hw-hub" cx="' + X(-52) + '" cy="' + Y(189 + d) + '" r="2"/>').join('');
+    const ram = [0, 1, 2, 3].map(i => R(-7.4 + (i - 1.5) * 8.4 - 3.8, 126, -7.4 + (i - 1.5) * 8.4 + 3.8, 259)).join('');
+    return '<svg viewBox="0 0 520 362" role="group" aria-label="AXIOM-01 internal layout, side view from the open side, to scale">' +
+      '<rect class="hw-case" x="8" y="8" width="504" height="346.6" rx="10"/>' +
+      g('board', 'Motherboard', R(-203, 24, 41, 268, 'hw-part', ' style="fill:var(--hw-case)"') + R(-209, 90, -153, 270) + R(-187, 108, -96, 116) + T(-198, 44, 'Motherboard (vertical on the tray)')) +
+      g('cpu', 'Processor', R(-100, 170, -62, 208) + T(-96, 176, 'CPU')) +
+      g('cooler', 'CPU cooler', R(-144, 127, -94, 251, 'hw-part', ' style="fill-opacity:.72"') + R(-68, 127, -32.5, 251, 'hw-part', ' style="fill-opacity:.72"') + R(-94, 129, -68, 249, 'hw-part', ' style="fill-opacity:.9"') + tipsRear + T(-142, 137, 'NH-D12L')) +
+      g('ram', 'Memory', ram + T(-26, 119, 'RAM')) +
+      g('gpu', 'Graphics card, flat, fans facing down', R(-198, 62, 101, 115) + R(-201, 50, -198, 122) + R(24, 100, 44, 112) + R(48, 100, 68, 112) + T(-88, 92, 'RTX 2080, flat, fans down') + T(14, 94, '2 \u00d7 8-pin')) +
+      g('psu', 'Power supply', R(66, 148, 191, 248) + fan(X(128.5), Y(198), 42) + T(70, 240, 'SF750')) +
+      g('ssd', 'Storage slot, empty', '<rect class="hw-empty" x="' + X(-120) + '" y="' + Y(128) + '" width="' + (22 * S) + '" height="' + (60 * S) + '" rx="2"/>' + T(-198, 124, 'M.2 empty')) +
+      g('fans', 'Case fans', [-120, 0, 120].map(x => R(x - 58, 3, x + 58, 28) + up(x, 31, 58)).join('') + [-110, 10].map(x => R(x - 58, 266, x + 58, 281.5) + up(x, 268, 280)).join('') + T(-190, 20, '3 \u00d7 LL120 intake') + T(-168, 258, '2 \u00d7 slim exhaust')) +
       '</svg>';
   }
 
@@ -229,7 +236,7 @@
   function mount3d() {
     const host = $('#hw3d'); if (!host) return;
     const tok = ++hwTok;
-    import('./hw3d.js?v=4').then(m => {
+    import('./hw3d.js?v=5').then(m => {
       if (tok !== hwTok || !$('#hw3d')) return;
       hw3d = m.mountHW(host, { names: PARTNAMES, getSel: () => hwSel, onSelect: selectPart });
       if (!hw3d.failed && hwEx) hw3d.explode(true);

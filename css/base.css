@@ -155,7 +155,8 @@ h1{font-family:var(--font-head);font-weight:var(--h1-weight);font-size:var(--h1-
 .hw-empty{fill:transparent;pointer-events:all;stroke:var(--accent);stroke-dasharray:4 3;stroke-width:1}
 .hw-g:hover .hw-part,.hw-g:focus-visible .hw-part,.hw-g.sel .hw-part{stroke:var(--accent);stroke-width:1.6}
 .hw-g.sel .hw-part{fill:color-mix(in srgb,var(--accent) 10%,var(--hw-part))}
-.hw-lbl{font-size:11px;fill:var(--faint);font-family:var(--font-ui)}
+.hw-flow{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.85;pointer-events:none}
+.hw-lbl{pointer-events:none;font-size:11px;fill:var(--faint);font-family:var(--font-ui)}
 .plist{display:grid;gap:4px;margin-bottom:16px}
 .plist button{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid transparent;color:var(--dim);font-size:calc(var(--fs) - 1px)}
 .plist button:hover{color:var(--text)}
